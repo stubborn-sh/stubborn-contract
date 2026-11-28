@@ -166,6 +166,36 @@ metadata:
 When a contract sets a `key` and is not a tombstone, a `null`-value record with that key
 is skipped too. Without either entry the first record on the topic is checked, as before.
 
+#### Key matchers
+
+When the producer generates the key (a UUID, a sequence number), match it with a
+`keyMatcher` instead of fixing it. It takes a `regex` or a `predefined` pattern, the same
+ones as body matchers (`uuid`, `number`, `non_blank`, …); `regex` wins if both are set:
+
+```yaml
+label: orderCreated
+input:
+  triggeredBy: createOrder()
+outputMessage:
+  sentTo: order.events
+  body:
+    status: CREATED
+metadata:
+  kafka:
+    outputMessage:
+      key: 3f2b6c1e-8d4a-4f7b-9c2e-1a5d6e7f8a9b   # what the stub publishes
+      keyMatcher:
+        predefined: uuid                         # what the generated test accepts
+```
+
+| Entry | Producer side (generated test) | Consumer side (stub runner) |
+|-------|-------------------------------|-----------------------------|
+| `keyMatcher` | Only a record whose whole key matches is checked; `key` is then not compared | Not used; the stub is published under `key` |
+
+`key` must match `keyMatcher`; otherwise both sides fail with a "Broken Kafka metadata"
+error. Without a `key` the stub is published with no key (and a warning is logged), so set
+one when consumers read the key.
+
 Because a contract selects its record, one trigger that publishes several records is
 covered by several contracts with the same `triggeredBy`. Renaming a SKU, for example,
 publishes a tombstone for the old SKU and a record for the new one: one contract with the

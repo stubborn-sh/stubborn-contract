@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -58,7 +59,8 @@ import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
  *
  * <p>
  * A contract can select the record it checks through its {@code kafka.outputMessage}
- * metadata: with a {@code key}, records with another key are skipped, and with
+ * metadata: with a {@code key} or a {@code keyMatcher} (a {@code regex} or a
+ * {@code predefined} pattern), records with another key are skipped, and with
  * {@code tombstone: true} only a record with a {@code null} value is accepted (see
  * {@link #matches}). This lets several contracts share a {@code triggeredBy} that
  * publishes several records, such as a tombstone for an old key and a record for a new
@@ -132,21 +134,28 @@ public final class StubbornKafkaMessageVerifierReceiver implements MessageVerifi
 	}
 
 	/**
-	 * Whether the record is the one the contract selects. Without a key or a tombstone in
-	 * the contract's {@code kafka.outputMessage} metadata, the first record is accepted.
-	 * With a key, only a record with that key is accepted; a tombstone only accepts a
-	 * {@code null} value, and a contract with a key that is not a tombstone only accepts
-	 * a non-{@code null} value.
+	 * Whether the record is the one the contract selects. Without a key, a key matcher or
+	 * a tombstone in the contract's {@code kafka.outputMessage} metadata, the first
+	 * record is accepted. With a {@code keyMatcher}, only a record whose key matches it
+	 * is accepted; otherwise, with a {@code key}, only a record with that key. A
+	 * tombstone only accepts a {@code null} value, and any other contract that selects by
+	 * key only accepts a non-{@code null} value.
 	 * @param record the consumed record
 	 * @param metadata the contract's output message Kafka metadata
 	 * @return {@code true} if the contract checks this record
 	 */
 	static boolean matches(ConsumerRecord<String, byte[]> record, KafkaMetadata.MessageKafkaMetadata metadata) {
 		String key = metadata.getKey();
-		if (key == null && !metadata.isTombstone()) {
+		Pattern keyPattern = metadata.keyPattern();
+		if (key == null && keyPattern == null && !metadata.isTombstone()) {
 			return true;
 		}
-		if (key != null && !key.equals(record.key())) {
+		if (keyPattern != null) {
+			if (record.key() == null || !keyPattern.matcher(record.key()).matches()) {
+				return false;
+			}
+		}
+		else if (key != null && !key.equals(record.key())) {
 			return false;
 		}
 		return metadata.isTombstone() == (record.value() == null);

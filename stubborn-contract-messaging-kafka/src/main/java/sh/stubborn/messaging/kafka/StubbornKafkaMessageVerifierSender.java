@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
@@ -63,8 +64,9 @@ import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
  *
  * <p>
  * The record key and tombstones come from the contract's {@code kafka.outputMessage}
- * metadata, not from the message itself: {@code key} sets the record key, and
- * {@code tombstone: true} publishes a {@code null} value.
+ * metadata, not from the message itself: {@code key} sets the record key (it must match
+ * {@code keyMatcher}, if one is set), and {@code tombstone: true} publishes a
+ * {@code null} value.
  *
  * @author Marcin Grzejszczak
  * @since 1.0.0
@@ -113,6 +115,10 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 			@Nullable YamlContract contract) {
 		KafkaMetadata.MessageKafkaMetadata metadata = outputMessageMetadata(contract);
 		String recordKey = metadata.getKey();
+		if (recordKey == null && metadata.getKeyMatcher() != null) {
+			log.warn("The contract sets a Kafka keyMatcher but no key, so the record to '{}' is sent without a key. "
+					+ "Set kafka.outputMessage.key to the key the stub should publish.", destination);
+		}
 		// A tombstone carries no value, whatever the stub runner passed for the absent
 		// body (it passes the JSON text "null").
 		byte[] value = (payload != null && !metadata.isTombstone()) ? MessagePayloads.toByteArray(payload) : null;
@@ -145,12 +151,26 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 		}
 	}
 
+	/**
+	 * Reads the contract's {@code kafka.outputMessage} metadata and checks that its
+	 * {@code key} matches its {@code keyMatcher}, so a broken contract fails on both the
+	 * producer and the consumer side.
+	 * @param contract the contract, or {@code null}
+	 * @return the output message metadata, empty if the contract has none
+	 */
 	static KafkaMetadata.MessageKafkaMetadata outputMessageMetadata(@Nullable YamlContract contract) {
 		if (contract == null || contract.metadata == null
 				|| !contract.metadata.containsKey(KafkaMetadata.METADATA_KEY)) {
 			return new KafkaMetadata.MessageKafkaMetadata();
 		}
-		return KafkaMetadata.fromMetadata(contract.metadata).getOutputMessage();
+		KafkaMetadata.MessageKafkaMetadata metadata = KafkaMetadata.fromMetadata(contract.metadata).getOutputMessage();
+		Pattern keyPattern = metadata.keyPattern();
+		String key = metadata.getKey();
+		if (keyPattern != null && key != null && !keyPattern.matcher(key).matches()) {
+			throw new IllegalStateException("Broken Kafka metadata! The key [" + key
+					+ "] is not matched by the keyMatcher pattern [" + keyPattern.pattern() + "]");
+		}
+		return metadata;
 	}
 
 	private static Properties producerProperties(String bootstrapServers) {

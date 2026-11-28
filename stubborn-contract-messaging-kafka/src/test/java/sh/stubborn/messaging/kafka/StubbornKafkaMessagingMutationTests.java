@@ -41,6 +41,7 @@ import sh.stubborn.contract.verifier.messaging.MessagePayloads;
 import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Mutation-focused tests for the Spring-free Kafka sender and receiver that do not
@@ -316,6 +317,92 @@ class StubbornKafkaMessagingMutationTests {
 		KafkaMetadata.MessageKafkaMetadata selector = selector(null, true);
 		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-1", null), selector)).isTrue();
 		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-1", new byte[] { 1 }), selector)).isFalse();
+	}
+
+	private static KafkaMetadata.MessageKafkaMetadata keyMatcher(String regex, YamlContract.PredefinedRegex predefined,
+			boolean tombstone) {
+		KafkaMetadata.MessageKafkaMetadata metadata = new KafkaMetadata.MessageKafkaMetadata();
+		YamlContract.ValueMatcher matcher = new YamlContract.ValueMatcher();
+		matcher.regex = regex;
+		matcher.predefined = predefined;
+		metadata.setKeyMatcher(matcher);
+		metadata.setTombstone(tombstone);
+		return metadata;
+	}
+
+	@Test
+	void regexKeyMatcherSelectsRecordsWithMatchingKeys() {
+		KafkaMetadata.MessageKafkaMetadata selector = keyMatcher("SKU-[0-9]+", null, false);
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-1", new byte[] { 1 }), selector)).isTrue();
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-99", new byte[] { 1 }), selector)).isTrue();
+		// the whole key has to match, not a part of it
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("XSKU-1", new byte[] { 1 }), selector)).isFalse();
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed(null, new byte[] { 1 }), selector)).isFalse();
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-1", null), selector)).isFalse();
+	}
+
+	@Test
+	void keyMatcherTakesPrecedenceOverExactKeyOnTheReceiver() {
+		KafkaMetadata.MessageKafkaMetadata selector = keyMatcher("SKU-[0-9]+", null, false);
+		selector.setKey("SKU-1");
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-2", new byte[] { 1 }), selector)).isTrue();
+	}
+
+	@Test
+	void predefinedKeyMatcherSelectsTombstoneWithUuidKey() {
+		KafkaMetadata.MessageKafkaMetadata selector = keyMatcher(null, YamlContract.PredefinedRegex.uuid, true);
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("3f2b6c1e-8d4a-4f7b-9c2e-1a5d6e7f8a9b", null),
+				selector))
+			.isTrue();
+		assertThat(StubbornKafkaMessageVerifierReceiver.matches(keyed("SKU-1", null), selector)).isFalse();
+		assertThat(StubbornKafkaMessageVerifierReceiver
+			.matches(keyed("3f2b6c1e-8d4a-4f7b-9c2e-1a5d6e7f8a9b", new byte[] { 1 }), selector)).isFalse();
+	}
+
+	@Test
+	void sendUsesConcreteKeyWhenItMatchesKeyMatcher() throws Exception {
+		try (StubbornKafkaMessageVerifierSender sender = new StubbornKafkaMessageVerifierSender("localhost:9092")) {
+			MockProducer<String, byte[]> mock = swapInMockProducer(sender);
+			sender.send("x", new LinkedHashMap<>(), "dest",
+					contractWithKafkaOutput(Map.of("key", "SKU-1", "keyMatcher", Map.of("regex", "SKU-[0-9]+"))));
+			assertThat(mock.history().get(0).key()).isEqualTo("SKU-1");
+		}
+	}
+
+	@Test
+	void sendFailsWhenKeyDoesNotMatchKeyMatcher() throws Exception {
+		try (StubbornKafkaMessageVerifierSender sender = new StubbornKafkaMessageVerifierSender("localhost:9092")) {
+			MockProducer<String, byte[]> mock = swapInMockProducer(sender);
+			YamlContract contract = contractWithKafkaOutput(
+					Map.of("key", "ORDER-1", "keyMatcher", Map.of("regex", "SKU-[0-9]+")));
+			assertThatThrownBy(() -> sender.send("x", new LinkedHashMap<>(), "dest", contract))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("ORDER-1")
+				.hasMessageContaining("SKU-[0-9]+");
+			assertThat(mock.history()).isEmpty();
+		}
+	}
+
+	@Test
+	void sendWithKeyMatcherButNoKeyHasNoKey() throws Exception {
+		try (StubbornKafkaMessageVerifierSender sender = new StubbornKafkaMessageVerifierSender("localhost:9092")) {
+			MockProducer<String, byte[]> mock = swapInMockProducer(sender);
+			sender.send("x", new LinkedHashMap<>(), "dest",
+					contractWithKafkaOutput(Map.of("keyMatcher", Map.of("predefined", "uuid"))));
+			assertThat(mock.history().get(0).key()).isNull();
+		}
+	}
+
+	@Test
+	void receiveFailsWhenKeyDoesNotMatchKeyMatcher() {
+		try (StubbornKafkaMessageVerifierReceiver receiver = new StubbornKafkaMessageVerifierReceiver("localhost:1",
+				Duration.ofMillis(300))) {
+			YamlContract contract = contractWithKafkaOutput(
+					Map.of("key", "ORDER-1", "keyMatcher", Map.of("regex", "SKU-[0-9]+")));
+			assertThatThrownBy(() -> receiver.receive("dest", 300, TimeUnit.MILLISECONDS, contract))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("Broken Kafka metadata");
+		}
 	}
 
 	private static String headerValue(ProducerRecord<String, byte[]> record, String key) {

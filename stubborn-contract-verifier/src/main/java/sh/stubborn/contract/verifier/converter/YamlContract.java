@@ -24,9 +24,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import sh.stubborn.contract.spec.Contract;
+import sh.stubborn.contract.spec.internal.RegexPatterns;
 
 /**
  * YAML representation of a {@link Contract}.
@@ -827,7 +829,32 @@ public class YamlContract {
 		/** Any non-empty string. */
 		non_empty,
 		/** Any non-blank string. */
-		non_blank
+		non_blank;
+
+		/**
+		 * Returns the regular expression this shortcut stands for.
+		 * @return the pattern
+		 * @since 0.2.5
+		 */
+		public Pattern toPattern() {
+			return Objects.requireNonNull(switch (this) {
+				case only_alpha_unicode -> RegexPatterns.onlyAlphaUnicode().getPattern();
+				case number -> RegexPatterns.number().getPattern();
+				case any_double -> RegexPatterns.aDouble().getPattern();
+				case any_boolean -> RegexPatterns.anyBoolean().getPattern();
+				case ip_address -> RegexPatterns.ipAddress().getPattern();
+				case hostname -> RegexPatterns.hostname().getPattern();
+				case email -> RegexPatterns.email().getPattern();
+				case url -> RegexPatterns.url().getPattern();
+				case uuid -> RegexPatterns.uuid().getPattern();
+				case iso_date -> RegexPatterns.isoDate().getPattern();
+				case iso_date_time -> RegexPatterns.isoDateTime().getPattern();
+				case iso_time -> RegexPatterns.isoTime().getPattern();
+				case iso_8601_with_offset -> RegexPatterns.iso8601WithOffset().getPattern();
+				case non_empty -> RegexPatterns.nonEmpty().getPattern();
+				case non_blank -> RegexPatterns.nonBlank().getPattern();
+			});
+		}
 
 	}
 

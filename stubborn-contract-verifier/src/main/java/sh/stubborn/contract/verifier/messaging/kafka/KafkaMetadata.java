@@ -17,9 +17,11 @@
 package sh.stubborn.contract.verifier.messaging.kafka;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;
+import sh.stubborn.contract.verifier.converter.YamlContract;
 import sh.stubborn.contract.verifier.messaging.avro.AvroMetadata;
 import sh.stubborn.contract.verifier.util.MetadataUtil;
 import sh.stubborn.contract.verifier.util.SpringCloudContractMetadata;
@@ -142,6 +144,14 @@ public final class KafkaMetadata implements SpringCloudContractMetadata {
 		private @Nullable String key;
 
 		/**
+		 * Matcher for the record key, with a {@code regex} or a {@code predefined}
+		 * pattern, as for body matchers. The receiver accepts any record whose key
+		 * matches it, while {@link #key} remains the concrete key the stub publishes and
+		 * must match it too.
+		 */
+		private YamlContract.@Nullable ValueMatcher keyMatcher;
+
+		/**
 		 * If {@code true}, the message is a tombstone: a record with a key and a
 		 * {@code null} value. The sender publishes a {@code null} value and the receiver
 		 * only accepts a record whose value is {@code null}.
@@ -181,6 +191,47 @@ public final class KafkaMetadata implements SpringCloudContractMetadata {
 		 */
 		public void setKey(final @Nullable String value) {
 			this.key = value;
+		}
+
+		/**
+		 * Returns the matcher for the record key.
+		 * @return the key matcher, or {@code null} if the contract does not set one
+		 * @since 0.2.5
+		 */
+		public YamlContract.@Nullable ValueMatcher getKeyMatcher() {
+			return this.keyMatcher;
+		}
+
+		/**
+		 * Sets the matcher for the record key.
+		 * @param value the key matcher
+		 * @since 0.2.5
+		 */
+		public void setKeyMatcher(final YamlContract.@Nullable ValueMatcher value) {
+			this.keyMatcher = value;
+		}
+
+		/**
+		 * Resolves the {@link #getKeyMatcher() key matcher} to a pattern; a {@code regex}
+		 * takes precedence over a {@code predefined} pattern.
+		 * @return the key pattern, or {@code null} if no key matcher is set
+		 * @throws IllegalStateException if the key matcher sets neither a {@code regex}
+		 * nor a {@code predefined} pattern
+		 * @since 0.2.5
+		 */
+		public @Nullable Pattern keyPattern() {
+			YamlContract.ValueMatcher matcher = this.keyMatcher;
+			if (matcher == null) {
+				return null;
+			}
+			if (matcher.regex != null) {
+				return Pattern.compile(matcher.regex);
+			}
+			if (matcher.predefined != null) {
+				return matcher.predefined.toPattern();
+			}
+			throw new IllegalStateException(
+					"Kafka keyMatcher must set either regex or predefined; cannot determine the key pattern");
 		}
 
 		/**
