@@ -35,6 +35,10 @@ public class ContractVerifierMessageMetadata implements SpringCloudContractMetad
 	 */
 	public static final String METADATA_KEY = "verifierMessage";
 
+	/**
+	 * Which message of the contract is being sent. Set by the framework, not in a
+	 * contract.
+	 */
 	private @Nullable MessageType messageType;
 
 	public ContractVerifierMessageMetadata(MessageType messageType) {

@@ -128,89 +128,35 @@ public abstract class MessagingBase {
 On a compacted topic the record key is the identity of a record, and a tombstone (a
 record with a key and a `null` value) deletes it. Kafka-specific details like these live
 in the contract's `metadata.kafka.outputMessage` section, so the contract itself stays
-transport-neutral:
+transport-neutral. A record under a key:
 
-```yaml
-label: productCreated
-input:
-  triggeredBy: createProduct()
-outputMessage:
-  sentTo: product.events
-  body:
-    sku: SKU-12345
-    name: Coffee mug
-metadata:
-  kafka:
-    outputMessage:
-      key: SKU-12345
-```
+<<< @/examples/contract-kafka-record.yml
 
-```yaml
-label: productDeleted
-input:
-  triggeredBy: deleteProduct()
-outputMessage:
-  sentTo: product.events
-metadata:
-  kafka:
-    outputMessage:
-      key: SKU-12345
-      tombstone: true
-```
+A tombstone for that key (no `body`):
 
-| Entry | Producer side (generated test) | Consumer side (stub runner) |
-|-------|-------------------------------|-----------------------------|
-| `key` | Only a record with this key is checked; records with other keys are skipped | The stub is published under this key |
-| `tombstone: true` | Only a record with a `null` value is checked (leave out `body`) | The stub is published with a `null` value |
-
-When a contract sets a `key` and is not a tombstone, a `null`-value record with that key
-is skipped too. Without either entry the first record on the topic is checked, as before.
-
-#### Key matchers
+<<< @/examples/contract-kafka-tombstone.yml
 
 When the producer generates the key (a UUID, a sequence number), match it with a
-`keyMatcher` instead of fixing it. It takes a `regex` or a `predefined` pattern, the same
-ones as body matchers (`uuid`, `number`, `non_blank`, …); `regex` wins if both are set:
+`keyMatcher` instead of fixing it, and keep `key` as the concrete key the stub publishes:
 
-```yaml
-label: orderCreated
-input:
-  triggeredBy: createOrder()
-outputMessage:
-  sentTo: order.events
-  body:
-    status: CREATED
-metadata:
-  kafka:
-    outputMessage:
-      key: 3f2b6c1e-8d4a-4f7b-9c2e-1a5d6e7f8a9b   # what the stub publishes
-      keyMatcher:
-        predefined: uuid                         # what the generated test accepts
-```
-
-| Entry | Producer side (generated test) | Consumer side (stub runner) |
-|-------|-------------------------------|-----------------------------|
-| `keyMatcher` | Only a record whose whole key matches is checked; `key` is then not compared | Not used; the stub is published under `key` |
-
-`key` must match `keyMatcher`; otherwise both sides fail with a "Broken Kafka metadata"
-error. Without a `key` the stub is published with no key (and a warning is logged), so set
-one when consumers read the key.
+<<< @/examples/contract-kafka-key-matcher.yml
 
 Because a contract selects its record, one trigger that publishes several records is
 covered by several contracts with the same `triggeredBy`. Renaming a SKU, for example,
 publishes a tombstone for the old SKU and a record for the new one: one contract with the
-old key and `tombstone: true`, one with the new key and the new body.
+old key and `tombstone: true`, one with the new key and the new body. Without a key, a key
+matcher or a tombstone, the first record on the topic is checked.
 
-The receiver also exposes the key as the `kafka_receivedMessageKey` header (the name
-Spring Kafka uses). Keys are plain UTF-8 strings.
-
-The topic is read from the beginning, so a record left on it by an earlier test can still
-match a key. Use a fresh broker per test run (Testcontainers) or keys that are unique to a
-test.
+The receiver exposes the key as the `kafka_receivedMessageKey` header (the name Spring
+Kafka uses). Keys are plain UTF-8 strings. The topic is read from the beginning, so a
+record left on it by an earlier test can still match a key: use a fresh broker per test run
+(Testcontainers) or keys that are unique to a test.
 
 This is supported by the Spring-free Kafka building block
-(`stubborn-contract-messaging-kafka`), which `@AutoConfigureMessageVerifier` and the
-stub runner use for Kafka.
+(`stubborn-contract-messaging-kafka`), which `@AutoConfigureMessageVerifier` and the stub
+runner use for Kafka. All `kafka` metadata entries:
+
+<!--@include: ./_generated/metadata-kafka.md-->
 
 ## Spring Cloud Stream
 

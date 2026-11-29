@@ -42,6 +42,16 @@ class WireMockMetaDataMutationTests {
 	}
 
 	@Test
+	void description_names_every_applicable_class() {
+		// the description is a literal (the docs are generated from it), so guard that it
+		// keeps up with the classes stubMapping accepts
+		String description = this.metaData.description();
+		for (Class<?> applicable : WireMockMetaData.APPLICABLE_CLASSES) {
+			then(description).contains("`" + applicable.getSimpleName() + "`");
+		}
+	}
+
+	@Test
 	void additionalClassesToLookAt_returns_stub_mapping_class() {
 		then(this.metaData.additionalClassesToLookAt()).containsExactly(StubMapping.class);
 	}

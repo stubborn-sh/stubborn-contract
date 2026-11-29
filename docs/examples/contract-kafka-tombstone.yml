@@ -1,0 +1,10 @@
+label: productDeleted
+input:
+  triggeredBy: deleteProduct()
+outputMessage:
+  sentTo: product.events
+metadata:
+  kafka:
+    outputMessage:
+      key: SKU-12345
+      tombstone: true

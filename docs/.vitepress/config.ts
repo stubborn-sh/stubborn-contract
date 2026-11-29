@@ -82,6 +82,7 @@ export default withMermaid({
             { text: 'HTTP Contracts', link: '/reference/http-contracts' },
             { text: 'Messaging Contracts', link: '/reference/messaging-contracts' },
             { text: 'YAML Contracts', link: '/reference/yaml-contracts' },
+            { text: 'Contract Metadata', link: '/reference/contract-metadata' },
             { text: 'WireMock Helpers', link: '/reference/wiremock' },
           ],
         },

@@ -11,4 +11,4 @@
 | `priority` | Stub priority — a lower number wins over a higher one. |
 | `ignored` | Exclude from test generation; the stub is still generated. |
 | `inProgress` | Mark as in-progress; generates a skipped/`@Disabled` test, the stub is still usable. |
-| `metadata` | Free-form metadata map passed through to converters and tooling. |
+| `metadata` | Metadata map passed through to converters and tooling, keyed by entry (for example `kafka` or `wiremock`). The entries the framework reads are listed in the Contract Metadata reference. |

@@ -20,7 +20,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import org.jspecify.annotations.Nullable;
@@ -46,8 +45,8 @@ public class WireMockMetaData implements SpringCloudContractMetadata {
 	static final List<Class> APPLICABLE_CLASSES = Arrays.asList(String.class, StubMapping.class, Map.class);
 
 	/**
-	 * {@link StubMapping} represented by one of the classes in
-	 * {@link #APPLICABLE_CLASSES}.
+	 * WireMock stub mapping merged into the one generated from the contract: a JSON
+	 * {@code String}, a {@link StubMapping} or a {@code Map}.
 	 */
 	private @Nullable Object stubMapping;
 
@@ -70,12 +69,11 @@ public class WireMockMetaData implements SpringCloudContractMetadata {
 
 	@Override
 	public String description() {
-		return "Metadata for extending WireMock stubs.\n\nStubMapping can be " + "one of the following classes "
-				+ APPLICABLE_CLASSES.stream()
-					.map((aClass) -> "`" + aClass.getSimpleName() + "`")
-					.collect(Collectors.toList())
-				+ ". Please check "
-				+ "the http://wiremock.org/docs/stubbing/ for more information about the StubMapping class properties.";
+		// A string literal: the docs generator (docs/.vitepress/metadata-reference.mjs)
+		// reads it from the source.
+		return "Metadata for extending WireMock stubs. `stubMapping` is merged into the generated stub mapping "
+				+ "and can be a `String` (JSON), a `StubMapping` or a `Map`. See "
+				+ "http://wiremock.org/docs/stubbing/ for the properties of a stub mapping.";
 	}
 
 	@Override

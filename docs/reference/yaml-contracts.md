@@ -13,6 +13,7 @@ so nothing here can drift from the implementation.
 <!--@include: ./_generated/yaml-top-level.md-->
 
 `request`/`response` are used by HTTP contracts; `input`/`outputMessage` by messaging contracts.
+The `metadata` entries the framework reads are listed in [Contract Metadata](./contract-metadata).
 
 ## `request` object
 

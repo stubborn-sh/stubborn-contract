@@ -92,4 +92,24 @@ class ContractVerifierHttpMetaDataMutationTests {
 		assertThat(def.getScheme()).isEqualTo(Scheme.HTTP);
 	}
 
+	@Test
+	void every_protocol_binds_from_its_wire_value_as_the_generated_docs_list_it() {
+		// docs/.vitepress/metadata-reference.mjs documents an enum declared as
+		// NAME("value") by its value; this pins that the value is what binds
+		for (Protocol protocol : Protocol.values()) {
+			Map<String, Object> metadata = Map.of(ContractVerifierHttpMetaData.METADATA_KEY,
+					Map.of("protocol", protocol.toString()));
+			assertThat(ContractVerifierHttpMetaData.fromMetadata(metadata).getProtocol()).isEqualTo(protocol);
+		}
+	}
+
+	@Test
+	void every_scheme_binds_from_its_name_as_the_generated_docs_list_it() {
+		for (Scheme scheme : Scheme.values()) {
+			Map<String, Object> metadata = Map.of(ContractVerifierHttpMetaData.METADATA_KEY,
+					Map.of("scheme", scheme.name()));
+			assertThat(ContractVerifierHttpMetaData.fromMetadata(metadata).getScheme()).isEqualTo(scheme);
+		}
+	}
+
 }

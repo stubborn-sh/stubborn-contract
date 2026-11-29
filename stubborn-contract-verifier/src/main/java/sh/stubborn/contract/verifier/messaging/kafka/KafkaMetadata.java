@@ -137,24 +137,30 @@ public final class KafkaMetadata implements SpringCloudContractMetadata {
 		private ConnectToBroker connectToBroker = new ConnectToBroker();
 
 		/**
-		 * Record key (plain UTF-8 text). The sender publishes the record under this key
-		 * and the receiver only accepts a record with this key, so a contract checks the
-		 * record it describes even when one trigger publishes several records.
+		 * Record key (plain UTF-8 text). The stub is published under this key, and the
+		 * generated test only checks a record with this key (records with other keys are
+		 * skipped), so several contracts with the same {@code triggeredBy} can each check
+		 * one of the records it publishes. Unless the contract is a tombstone, a
+		 * {@code null}-value record is skipped too. Only used under
+		 * {@code outputMessage}.
 		 */
 		private @Nullable String key;
 
 		/**
-		 * Matcher for the record key, with a {@code regex} or a {@code predefined}
-		 * pattern, as for body matchers. The receiver accepts any record whose key
-		 * matches it, while {@link #key} remains the concrete key the stub publishes and
-		 * must match it too.
+		 * Matcher for the record key, for keys the producer generates. The generated test
+		 * checks a record whose whole key matches it, instead of comparing {@code key};
+		 * the stub is still published under {@code key}, which has to match it too
+		 * (otherwise both sides fail with a "Broken Kafka metadata" error). Only used
+		 * under {@code outputMessage}.
 		 */
 		private YamlContract.@Nullable ValueMatcher keyMatcher;
 
 		/**
 		 * If {@code true}, the message is a tombstone: a record with a key and a
-		 * {@code null} value. The sender publishes a {@code null} value and the receiver
-		 * only accepts a record whose value is {@code null}.
+		 * {@code null} value, which deletes the key on a compacted topic. Leave out the
+		 * {@code body}. The stub is published with a {@code null} value, and the
+		 * generated test only checks a record with a {@code null} value. Only used under
+		 * {@code outputMessage}.
 		 */
 		@JsonInclude(JsonInclude.Include.NON_DEFAULT)
 		private boolean tombstone;

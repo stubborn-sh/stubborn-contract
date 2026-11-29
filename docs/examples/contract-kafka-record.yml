@@ -1,0 +1,12 @@
+label: productCreated
+input:
+  triggeredBy: createProduct()
+outputMessage:
+  sentTo: product.events
+  body:
+    sku: SKU-12345
+    name: Coffee mug
+metadata:
+  kafka:
+    outputMessage:
+      key: SKU-12345

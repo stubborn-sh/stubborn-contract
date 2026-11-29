@@ -1,6 +1,6 @@
 // Generates reference tables in docs/reference/_generated/ from the real Java source, so the
-// documentation of the YAML contract schema, matcher enums, predefined regexes and test
-// frameworks can never drift from the code.
+// documentation of the YAML contract schema, matcher enums, predefined regexes, test
+// frameworks and contract metadata entries can never drift from the code.
 //
 // SINGLE SOURCE OF TRUTH: both the *names* and the *descriptions* come from the Java source —
 // field/enum-constant names and their Javadoc. There is no description registry here. The
@@ -8,7 +8,8 @@
 // forces the docs (the Javadoc) to be updated. Run:
 //   npm run docs:gen          # (re)write the partials
 //   npm run docs:gen:check    # write + fail if anything changed (CI gate)
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
+import { metadataOutputs } from './metadata-reference.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -76,12 +77,14 @@ function enumConsts(lines, name) {
 	const out = [];
 	for (let i = s; i <= e; i++) {
 		const line = lines[i];
-		if (line.includes(';')) break; // end of the constant list
-		const m = line.match(/^\s*([A-Za-z_]\w*)\s*(?:\(|,|$)/);
-		if (!m) continue;
-		const doc = docBefore(lines, i);
-		if (!doc) fail(`enum ${name}.${m[1]} has no Javadoc — add one.`);
-		out.push([m[1], doc ?? '—']);
+		const last = line.includes(';'); // the last constant ends the list with `;`
+		const m = line.match(/^\s*([A-Za-z_]\w*)\s*(?:\(|,|;|$)/);
+		if (m && !/^\s*\*/.test(line)) {
+			const doc = docBefore(lines, i);
+			if (!doc) fail(`enum ${name}.${m[1]} has no Javadoc — add one.`);
+			out.push([m[1], doc ?? '—']);
+		}
+		if (last) break;
 	}
 	return out;
 }
@@ -106,6 +109,9 @@ const outputs = {
 	'yaml-test-matcher-types.md': table(enumConsts(yc, 'TestMatcherType'), ['`type` (response/test side)', 'Description']),
 	'yaml-predefined-regex.md': table(enumConsts(yc, 'PredefinedRegex'), ['`predefined`', 'Description']),
 	'test-frameworks.md': table(enumConsts(tf, 'TestFramework'), ['Value', 'Description']),
+	// Contract `metadata` entries: every SpringCloudContractMetadata implementation, discovered
+	// in the source tree (see metadata-reference.mjs).
+	...metadataOutputs(ROOT, fail, WARNING),
 };
 
 // --- drift guard: reference docs and example fixtures must not use schema names that don't
@@ -125,5 +131,9 @@ scanForbidden('docs/examples', ['.yml', '.yaml']);
 
 if (failed) { console.error('[reference-gen] FAILED.'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
+// A metadata class that was removed or renamed must not leave its partial behind.
+if (existsSync(OUT)) {
+	for (const file of readdirSync(OUT)) if (/^metadata-.*\.md$/.test(file) && !(file in outputs)) rmSync(join(OUT, file));
+}
 for (const [file, content] of Object.entries(outputs)) writeFileSync(join(OUT, file), content);
 console.log(`[reference-gen] wrote ${Object.keys(outputs).length} reference partials from the Java source.`);

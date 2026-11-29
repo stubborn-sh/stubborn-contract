@@ -74,7 +74,11 @@ public class YamlContract {
 	 */
 	public boolean inProgress;
 
-	/** Free-form metadata map passed through to converters and tooling. */
+	/**
+	 * Metadata map passed through to converters and tooling, keyed by entry (for example
+	 * {@code kafka} or {@code wiremock}). The entries the framework reads are listed in
+	 * the Contract Metadata reference.
+	 */
 	public Map<String, Object> metadata = new HashMap<>();
 
 	@Override
@@ -520,8 +524,15 @@ public class YamlContract {
 	 */
 	public static class ValueMatcher {
 
+		/**
+		 * Regular expression the whole value has to match. Takes precedence over
+		 * {@code predefined}.
+		 */
 		public @Nullable String regex;
 
+		/**
+		 * One of the predefined regex shortcuts, used if {@code regex} is not set.
+		 */
 		public @Nullable PredefinedRegex predefined;
 
 		public ValueMatcher() {
