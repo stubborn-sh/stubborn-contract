@@ -1,0 +1,15 @@
+label: orderCreated
+input:
+  triggeredBy: createOrder()
+outputMessage:
+  sentTo: order.events
+  body:
+    status: CREATED
+metadata:
+  kafka:
+    outputMessage:
+      # the key the stub publishes
+      key: 3f2b6c1e-8d4a-4f7b-9c2e-1a5d6e7f8a9b
+      # the keys the generated test accepts
+      keyMatcher:
+        predefined: uuid

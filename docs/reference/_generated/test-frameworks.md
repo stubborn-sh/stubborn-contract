@@ -4,3 +4,4 @@
 | `SPOCK` | Spock test framework. |
 | `JUNIT5` | JUnit5 test framework. |
 | `TESTNG` | TestNG test framework. |
+| `CUSTOM` | Custom test framework. |

@@ -123,6 +123,41 @@ public abstract class MessagingBase {
 }
 ```
 
+### Record keys and tombstones (compacted topics)
+
+On a compacted topic the record key is the identity of a record, and a tombstone (a
+record with a key and a `null` value) deletes it. Kafka-specific details like these live
+in the contract's `metadata.kafka.outputMessage` section, so the contract itself stays
+transport-neutral. A record under a key:
+
+<<< @/examples/contract-kafka-record.yml
+
+A tombstone for that key (no `body`):
+
+<<< @/examples/contract-kafka-tombstone.yml
+
+When the producer generates the key (a UUID, a sequence number), match it with a
+`keyMatcher` instead of fixing it, and keep `key` as the concrete key the stub publishes:
+
+<<< @/examples/contract-kafka-key-matcher.yml
+
+Because a contract selects its record, one trigger that publishes several records is
+covered by several contracts with the same `triggeredBy`. Renaming a SKU, for example,
+publishes a tombstone for the old SKU and a record for the new one: one contract with the
+old key and `tombstone: true`, one with the new key and the new body. Without a key, a key
+matcher or a tombstone, the first record on the topic is checked.
+
+The receiver exposes the key as the `kafka_receivedMessageKey` header (the name Spring
+Kafka uses). Keys are plain UTF-8 strings. The topic is read from the beginning, so a
+record left on it by an earlier test can still match a key: use a fresh broker per test run
+(Testcontainers) or keys that are unique to a test.
+
+This is supported by the Spring-free Kafka building block
+(`stubborn-contract-messaging-kafka`), which `@AutoConfigureMessageVerifier` and the stub
+runner use for Kafka. All `kafka` metadata entries:
+
+<!--@include: ./_generated/metadata-kafka.md-->
+
 ## Spring Cloud Stream
 
 With Spring Cloud Stream, the `sentTo` value maps to a **binding name** (not a topic name):
@@ -250,6 +285,10 @@ var receiver = new StubbornKafkaMessageVerifierReceiver(bootstrapServers);
 sender.send("{\"id\":42}", Map.of("contentType", "application/json"), "orders", null);
 KafkaMessage message = receiver.receive("orders", 15, TimeUnit.SECONDS, null);
 ```
+
+The last argument is the contract. With `null` the Kafka sender publishes without a key and
+the receiver returns the first record; pass the contract to apply its `kafka.outputMessage`
+metadata (see [Record keys and tombstones](#record-keys-and-tombstones-compacted-topics)).
 
 ### Text and binary payloads
 

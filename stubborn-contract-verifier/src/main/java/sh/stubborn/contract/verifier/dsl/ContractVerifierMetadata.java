@@ -43,6 +43,12 @@ public class ContractVerifierMetadata implements SpringCloudContractMetadata {
 	public ContractVerifierMetadata() {
 	}
 
+	/**
+	 * Name of the tool the contract comes from (for example a converter). If set, the
+	 * generated WireMock stub does not match the request body itself, but delegates the
+	 * whole request to the `spring-cloud-contract` request matcher, which checks it
+	 * against the contract.
+	 */
 	private @Nullable String tool;
 
 	public @Nullable String getTool() {

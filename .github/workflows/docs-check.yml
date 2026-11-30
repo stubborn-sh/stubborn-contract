@@ -19,7 +19,8 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          # 22: the generator tests use the test runner's coverage thresholds
+          node-version: '22'
 
       - name: Install
         run: npm install --no-audit --no-fund
@@ -28,6 +29,10 @@ jobs:
       # committed (i.e. the Java source changed but the docs weren't regenerated), or if the
       # descriptions are out of sync with the model, or a reference doc/example uses a schema
       # name that does not exist.
+      # The generator's own tests, with a 100% line/branch/function coverage gate.
+      - name: Reference generator tests (100% coverage)
+        run: npm run docs:test
+
       - name: Reference tables are in sync with the code
         run: npm run docs:gen:check
 

@@ -99,6 +99,8 @@ cd ../consumer && ./mvnw test
 - **Use SLF4J (`org.slf4j.Logger/LoggerFactory`) in core modules,** not `org.apache.commons.logging`.
 - **Spring Java Format must pass** before committing. Run `./mvnw spring-javaformat:apply` after every Java edit.
 - **Stub-runner Boot properties were renamed to `stubborn.contract.stubrunner.*`.** The legacy `spring.cloud.contract.stubrunner.*` prefix still binds via `StubRunnerPropertiesMigrator` (deprecated, logs a warning) — keep that shim working.
+- **Reference docs are generated from the code.** `npm run docs:gen` writes `docs/reference/_generated/` from `YamlContract` and from every `SpringCloudContractMetadata` implementation (found automatically). Every field of a metadata class needs Javadoc, and `description()` must return a string literal — otherwise generation fails. Commit the regenerated partials; CI (`docs:gen:check`) fails on drift. Generator changes need `npm run docs:test` (100% coverage gate). Contract examples under `docs/examples` are parsed by `DocumentationExamplesTests`.
+- **Transport-specific contract settings go in `metadata`** (e.g. `metadata.kafka.outputMessage.key`), not in new core contract fields.
 - **Existing SCC 5.x WireMock stubs work without modification** — `spring-cloud-contract` matcher alias is registered.
 
 ## Module boundary rules

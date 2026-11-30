@@ -30,7 +30,8 @@ GroupId: sh.stubborn. Maven plugin artifactId: stubborn-contract-maven-plugin. P
 
 - [YAML Contract Schema](docs/reference/yaml-contracts.md): all fields, types, defaults, request/response matchers
 - [HTTP Contracts](docs/reference/http-contracts.md): request/response matching, body matchers, priority
-- [Messaging Contracts](docs/reference/messaging-contracts.md): Kafka, Artemis, Spring Cloud Stream, Camel
+- [Messaging Contracts](docs/reference/messaging-contracts.md): Kafka (record keys, key matchers, tombstones), Artemis, Spring Cloud Stream, Camel
+- [Contract Metadata](docs/reference/contract-metadata.md): every `metadata` entry (kafka, amqp, wiremock, verifierHttp, ...), generated from the code
 - [Dynamic Values](docs/howto/dynamic-values.md): regex matchers, value generators, $(consumer(), producer()) pattern
 - [Contract DSL Overview](docs/reference/contract-dsl.md): Groovy, YAML, Java, Kotlin formats compared
 

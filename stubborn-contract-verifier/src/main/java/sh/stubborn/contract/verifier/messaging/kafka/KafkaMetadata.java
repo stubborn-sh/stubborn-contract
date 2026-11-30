@@ -17,9 +17,11 @@
 package sh.stubborn.contract.verifier.messaging.kafka;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;
+import sh.stubborn.contract.verifier.converter.YamlContract;
 import sh.stubborn.contract.verifier.messaging.avro.AvroMetadata;
 import sh.stubborn.contract.verifier.util.MetadataUtil;
 import sh.stubborn.contract.verifier.util.SpringCloudContractMetadata;
@@ -126,12 +128,42 @@ public final class KafkaMetadata implements SpringCloudContractMetadata {
 	 *
 	 * @since 1.0.0
 	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public static final class MessageKafkaMetadata {
 
 		/**
 		 * Properties related to connecting to a real broker.
 		 */
 		private ConnectToBroker connectToBroker = new ConnectToBroker();
+
+		/**
+		 * Record key (plain UTF-8 text). The stub is published under this key, and the
+		 * generated test only checks a record with this key (records with other keys are
+		 * skipped), so several contracts with the same {@code triggeredBy} can each check
+		 * one of the records it publishes. Unless the contract is a tombstone, a
+		 * {@code null}-value record is skipped too. Only used under
+		 * {@code outputMessage}.
+		 */
+		private @Nullable String key;
+
+		/**
+		 * Matcher for the record key, for keys the producer generates. The generated test
+		 * checks a record whose whole key matches it, instead of comparing {@code key};
+		 * the stub is still published under {@code key}, which has to match it too
+		 * (otherwise both sides fail with a "Broken Kafka metadata" error). Only used
+		 * under {@code outputMessage}.
+		 */
+		private YamlContract.@Nullable ValueMatcher keyMatcher;
+
+		/**
+		 * If {@code true}, the message is a tombstone: a record with a key and a
+		 * {@code null} value, which deletes the key on a compacted topic. Leave out the
+		 * {@code body}. The stub is published with a {@code null} value, and the
+		 * generated test only checks a record with a {@code null} value. Only used under
+		 * {@code outputMessage}.
+		 */
+		@JsonInclude(JsonInclude.Include.NON_DEFAULT)
+		private boolean tombstone;
 
 		/**
 		 * Returns the broker connection properties.
@@ -147,6 +179,83 @@ public final class KafkaMetadata implements SpringCloudContractMetadata {
 		 */
 		public void setConnectToBroker(final ConnectToBroker value) {
 			this.connectToBroker = value;
+		}
+
+		/**
+		 * Returns the record key.
+		 * @return the record key, or {@code null} if the contract does not set one
+		 * @since 0.2.5
+		 */
+		public @Nullable String getKey() {
+			return this.key;
+		}
+
+		/**
+		 * Sets the record key.
+		 * @param value the record key
+		 * @since 0.2.5
+		 */
+		public void setKey(final @Nullable String value) {
+			this.key = value;
+		}
+
+		/**
+		 * Returns the matcher for the record key.
+		 * @return the key matcher, or {@code null} if the contract does not set one
+		 * @since 0.2.5
+		 */
+		public YamlContract.@Nullable ValueMatcher getKeyMatcher() {
+			return this.keyMatcher;
+		}
+
+		/**
+		 * Sets the matcher for the record key.
+		 * @param value the key matcher
+		 * @since 0.2.5
+		 */
+		public void setKeyMatcher(final YamlContract.@Nullable ValueMatcher value) {
+			this.keyMatcher = value;
+		}
+
+		/**
+		 * Resolves the {@link #getKeyMatcher() key matcher} to a pattern; a {@code regex}
+		 * takes precedence over a {@code predefined} pattern.
+		 * @return the key pattern, or {@code null} if no key matcher is set
+		 * @throws IllegalStateException if the key matcher sets neither a {@code regex}
+		 * nor a {@code predefined} pattern
+		 * @since 0.2.5
+		 */
+		public @Nullable Pattern keyPattern() {
+			YamlContract.ValueMatcher matcher = this.keyMatcher;
+			if (matcher == null) {
+				return null;
+			}
+			if (matcher.regex != null) {
+				return Pattern.compile(matcher.regex);
+			}
+			if (matcher.predefined != null) {
+				return matcher.predefined.toPattern();
+			}
+			throw new IllegalStateException(
+					"Kafka keyMatcher must set either regex or predefined; cannot determine the key pattern");
+		}
+
+		/**
+		 * Returns whether the message is a tombstone (a {@code null} record value).
+		 * @return {@code true} for a tombstone
+		 * @since 0.2.5
+		 */
+		public boolean isTombstone() {
+			return this.tombstone;
+		}
+
+		/**
+		 * Sets whether the message is a tombstone (a {@code null} record value).
+		 * @param value {@code true} for a tombstone
+		 * @since 0.2.5
+		 */
+		public void setTombstone(final boolean value) {
+			this.tombstone = value;
 		}
 
 	}

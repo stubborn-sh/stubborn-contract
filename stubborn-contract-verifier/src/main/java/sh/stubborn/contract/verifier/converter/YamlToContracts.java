@@ -50,7 +50,6 @@ import sh.stubborn.contract.spec.internal.Input;
 import sh.stubborn.contract.spec.internal.MatchingTypeValue;
 import sh.stubborn.contract.spec.internal.NamedProperty;
 import sh.stubborn.contract.spec.internal.OutputMessage;
-import sh.stubborn.contract.spec.internal.RegexPatterns;
 import sh.stubborn.contract.spec.internal.Request;
 import sh.stubborn.contract.spec.internal.Response;
 import sh.stubborn.contract.spec.internal.Url;
@@ -927,41 +926,7 @@ class YamlToContracts {
 			throw new IllegalStateException(
 					"Neither regex nor predefined was set in the matcher; cannot determine pattern");
 		}
-		switch (predefinedRegex) {
-			case only_alpha_unicode:
-				return Objects.requireNonNull(RegexPatterns.onlyAlphaUnicode().getPattern());
-			case number:
-				return Objects.requireNonNull(RegexPatterns.number().getPattern());
-			case any_double:
-				return Objects.requireNonNull(RegexPatterns.aDouble().getPattern());
-			case any_boolean:
-				return Objects.requireNonNull(RegexPatterns.anyBoolean().getPattern());
-			case ip_address:
-				return Objects.requireNonNull(RegexPatterns.ipAddress().getPattern());
-			case hostname:
-				return Objects.requireNonNull(RegexPatterns.hostname().getPattern());
-			case email:
-				return Objects.requireNonNull(RegexPatterns.email().getPattern());
-			case url:
-				return Objects.requireNonNull(RegexPatterns.url().getPattern());
-			case uuid:
-				return Objects.requireNonNull(RegexPatterns.uuid().getPattern());
-			case iso_date:
-				return Objects.requireNonNull(RegexPatterns.isoDate().getPattern());
-			case iso_date_time:
-				return Objects.requireNonNull(RegexPatterns.isoDateTime().getPattern());
-			case iso_time:
-				return Objects.requireNonNull(RegexPatterns.isoTime().getPattern());
-			case iso_8601_with_offset:
-				return Objects.requireNonNull(RegexPatterns.iso8601WithOffset().getPattern());
-			case non_empty:
-				return Objects.requireNonNull(RegexPatterns.nonEmpty().getPattern());
-			case non_blank:
-				return Objects.requireNonNull(RegexPatterns.nonBlank().getPattern());
-			default:
-				throw new UnsupportedOperationException("The predefined regex [" + predefinedRegex
-						+ "] is unsupported. Use one of " + Arrays.toString(YamlContract.PredefinedRegex.values()));
-		}
+		return predefinedRegex.toPattern();
 	}
 
 	protected String file(String relativePath) {
