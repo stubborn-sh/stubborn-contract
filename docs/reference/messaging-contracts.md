@@ -286,6 +286,10 @@ sender.send("{\"id\":42}", Map.of("contentType", "application/json"), "orders", 
 KafkaMessage message = receiver.receive("orders", 15, TimeUnit.SECONDS, null);
 ```
 
+The last argument is the contract. With `null` the Kafka sender publishes without a key and
+the receiver returns the first record; pass the contract to apply its `kafka.outputMessage`
+metadata (see [Record keys and tombstones](#record-keys-and-tombstones-compacted-topics)).
+
 ### Text and binary payloads
 
 A contract payload is either **text** or **binary**, and the building blocks round-trip both

@@ -25,8 +25,10 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -77,6 +79,8 @@ public final class StubbornKafkaMessageVerifierReceiver implements MessageVerifi
 
 	private final Duration defaultReceiveTimeout;
 
+	private final Function<Properties, Consumer<String, byte[]>> consumerFactory;
+
 	/**
 	 * Creates a receiver against the given Kafka broker with a default receive timeout of
 	 * five seconds.
@@ -94,8 +98,21 @@ public final class StubbornKafkaMessageVerifierReceiver implements MessageVerifi
 	 * overloads
 	 */
 	public StubbornKafkaMessageVerifierReceiver(String bootstrapServers, Duration defaultReceiveTimeout) {
+		this(bootstrapServers, defaultReceiveTimeout,
+				(properties) -> new KafkaConsumer<>(properties, new StringDeserializer(), new ByteArrayDeserializer()));
+	}
+
+	/**
+	 * Creates a receiver whose consumers come from the given factory (for tests).
+	 * @param bootstrapServers the Kafka {@code bootstrap.servers}
+	 * @param defaultReceiveTimeout the timeout used when none is given
+	 * @param consumerFactory creates a consumer from the consumer properties
+	 */
+	StubbornKafkaMessageVerifierReceiver(String bootstrapServers, Duration defaultReceiveTimeout,
+			Function<Properties, Consumer<String, byte[]>> consumerFactory) {
 		this.bootstrapServers = bootstrapServers;
 		this.defaultReceiveTimeout = defaultReceiveTimeout;
+		this.consumerFactory = consumerFactory;
 	}
 
 	@Override
@@ -105,32 +122,50 @@ public final class StubbornKafkaMessageVerifierReceiver implements MessageVerifi
 		KafkaMetadata.MessageKafkaMetadata metadata = StubbornKafkaMessageVerifierSender
 			.outputMessageMetadata(contract);
 		log.info("Receiving message from Kafka topic '{}' with timeout {}ms", destination, timeoutMs);
-		try (KafkaConsumer<String, byte[]> consumer = new KafkaConsumer<>(consumerProperties(),
-				new StringDeserializer(), new ByteArrayDeserializer())) {
+		KafkaMessage message;
+		try (Consumer<String, byte[]> consumer = this.consumerFactory.apply(consumerProperties())) {
 			consumer.subscribe(Collections.singletonList(destination));
-			long deadline = System.currentTimeMillis() + timeoutMs;
-			while (System.currentTimeMillis() < deadline) {
-				long remaining = Math.max(deadline - System.currentTimeMillis(), 100L);
-				ConsumerRecords<String, byte[]> records = consumer.poll(Duration.ofMillis(remaining));
-				for (ConsumerRecord<String, byte[]> record : records) {
-					if (!matches(record, metadata)) {
-						log.debug("Skipping record with key '{}' from '{}': it is not the record the contract selects",
-								record.key(), destination);
-						continue;
-					}
-					KafkaMessage message = toMessage(record);
-					log.info("Received message from '{}': {}", destination, message.getPayload());
-					return message;
-				}
-			}
+			message = pollForSelectedRecord(consumer, destination, timeoutMs, metadata);
 		}
-		log.warn("No message received from '{}' within {}ms", destination, timeoutMs);
-		return null;
+		if (message == null) {
+			log.warn("No message received from '{}' within {}ms", destination, timeoutMs);
+		}
+		return message;
 	}
 
 	@Override
 	public @Nullable KafkaMessage receive(String destination, @Nullable YamlContract contract) {
 		return receive(destination, this.defaultReceiveTimeout.toSeconds(), TimeUnit.SECONDS, contract);
+	}
+
+	/**
+	 * Polls the (already subscribed or assigned) consumer until the record the contract
+	 * selects arrives or the timeout passes; records the contract does not select are
+	 * skipped.
+	 * @param consumer the consumer to poll
+	 * @param destination the topic, for logging
+	 * @param timeoutMs how long to poll for, in milliseconds
+	 * @param metadata the contract's output message Kafka metadata
+	 * @return the selected record as a message, or {@code null} on timeout
+	 */
+	static @Nullable KafkaMessage pollForSelectedRecord(Consumer<String, byte[]> consumer, String destination,
+			long timeoutMs, KafkaMetadata.MessageKafkaMetadata metadata) {
+		long deadline = System.currentTimeMillis() + timeoutMs;
+		while (System.currentTimeMillis() < deadline) {
+			long remaining = Math.max(deadline - System.currentTimeMillis(), 100L);
+			ConsumerRecords<String, byte[]> records = consumer.poll(Duration.ofMillis(remaining));
+			for (ConsumerRecord<String, byte[]> record : records) {
+				if (!matches(record, metadata)) {
+					log.debug("Skipping record with key '{}' from '{}': it is not the record the contract selects",
+							record.key(), destination);
+					continue;
+				}
+				KafkaMessage message = toMessage(record);
+				log.info("Received message from '{}': {}", destination, message.getPayload());
+				return message;
+			}
+		}
+		return null;
 	}
 
 	/**

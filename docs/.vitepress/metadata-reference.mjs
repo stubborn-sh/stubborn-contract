@@ -86,7 +86,7 @@ class SourceFile {
 		this.pkg = (this.text.match(/^\s*package\s+([\w.]+)\s*;/m) || [])[1] || '';
 		this.imports = new Map();
 		for (const m of this.text.matchAll(/^\s*import\s+([\w.]+)\.(\w+)\s*;/gm)) this.imports.set(m[2], `${m[1]}.${m[2]}`);
-		this.topLevel = (this.text.match(/^(?:public\s+)?(?:final\s+|abstract\s+)*(?:class|enum|interface|record)\s+(\w+)/m) || [])[1];
+		this.topLevel = (this.code.join('\n').match(/^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public\s+)?(?:final\s+|abstract\s+)*(?:class|enum|interface|record)\s+(\w+)/m) || [])[1];
 	}
 
 	// Line range [start, end] of the type declared by the given chain of names (outermost
@@ -161,24 +161,34 @@ class SourceFile {
 		let j = i - 1;
 		while (j >= 0 && (this.lines[j].trim() === '' || this.lines[j].trim().startsWith('@'))) j--;
 		if (j < 0 || !this.lines[j].trim().endsWith('*/')) return null;
+		// the comment ending on line j has to be a Javadoc, not a plain block comment
 		let k = j;
-		while (k >= 0 && !this.lines[k].includes('/**')) k--;
-		if (k < 0) return null;
+		while (!this.lines[k].includes('/*')) k--;
+		if (!this.lines[k].includes('/**')) return null;
 		let text = this.lines.slice(k, j + 1).join('\n').replace(/\/\*\*/, '').replace(/\*\//, '');
 		text = text.split('\n').map((l) => l.replace(/^\s*\*\s?/, '').trim()).join(' ');
 		text = text.replace(/<\/?p>/g, ' ').replace(/@since\s+\S+/g, '').replace(/@author\s+.*$/g, '');
 		text = text.replace(/\{@code\s+([^}]+)\}/g, '`$1`').replace(/\{@link(?:plain)?\s+([^}\s]+)(?:\s+([^}]+))?\}/g,
-			(_, target, label) => `\`${label || target.replace(/^#/, '')}\``);
+			(_, target, label) => `\`${label || target.replace(/^#/, '').replace('#', '.')}\``);
 		return text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 	}
 
-	// The expression `method()` returns, raw source text, or null.
+	// The expression the no-argument method `method()` returns, as raw source text, or null
+	// if the method is missing or its body has no `return`. Searched in the comment- and
+	// string-blanked source (same offsets as the raw text), within the method body only.
 	returnOf(method) {
-		const start = this.code.findIndex((l) => new RegExp(`\\b${method}\\s*\\(\\s*\\)\\s*\\{`).test(l));
-		if (start < 0) return null;
-		const from = this.lines.slice(start).join('\n');
-		const m = from.match(/\breturn\b([\s\S]*?);\s*\n/);
-		return m ? m[1].trim() : null;
+		const code = this.code.join('\n');
+		const header = code.match(new RegExp(`\\b${method}\\s*\\(\\s*\\)\\s*\\{`));
+		if (!header) return null;
+		const open = header.index + header[0].length;
+		let depth = 1, close = open;
+		while (close < code.length && depth > 0) {
+			if (code[close] === '{') depth++;
+			else if (code[close] === '}') depth--;
+			close++;
+		}
+		const ret = code.slice(open, close).match(/\breturn\b([^;]*);/);
+		return ret ? this.text.slice(open + ret.index + 6, open + ret.index + 6 + ret[1].length).trim() : null;
 	}
 
 	stringConstant(name) {
@@ -205,7 +215,7 @@ function literalConcat(expr) {
 // --- types -----------------------------------------------------------------------------------
 
 const SCALARS = new Map([
-	['String', 'string'], ['CharSequence', 'string'],
+	['String', 'string'], ['CharSequence', 'string'], ['char', 'string'], ['Character', 'string'],
 	['boolean', 'boolean'], ['Boolean', 'boolean'],
 	['int', 'number'], ['Integer', 'number'], ['long', 'number'], ['Long', 'number'],
 	['short', 'number'], ['Short', 'number'], ['double', 'number'], ['Double', 'number'],
@@ -233,7 +243,7 @@ class Index {
 			if (file.kindOf(candidate)) return { file, chain: candidate };
 		}
 		const fqn = file.imports.get(first) || (/^[a-z]/.test(first) ? name : `${file.pkg}.${first}`);
-		const target = this.byFqn.get(fqn) || this.byFqn.get(`${file.pkg}.${first}`);
+		const target = this.byFqn.get(fqn);
 		if (target) {
 			const candidate = [target.topLevel, ...rest];
 			if (target.kindOf(candidate)) return { file: target, chain: candidate };
@@ -251,8 +261,7 @@ function instanceFields(file, chain) {
 		if (/\bstatic\b/.test(decl) || /^\s*@/.test(decl)) continue;
 		decl = decl.replace(/@\w+(?:\.\w+)*(?:\([^)]*\))?\s*/g, '');
 		const m = decl.match(/^\s*(?:(?:private|public|protected|final|transient|volatile)\s+)*([\w.]+(?:<[^=;()]*>)?(?:\[\])?)\s+(\w+)\s*(?:=[^=]|;)/);
-		if (!m || /\(/.test(decl.split('=')[0])) continue;
-		if (['return', 'throw', 'new', 'else'].includes(m[1])) continue;
+		if (!m) continue;
 		out.push({ type: m[1], name: m[2], line: i });
 	}
 	return out;
@@ -264,7 +273,7 @@ function enumValues(file, chain) {
 	for (const i of file.memberLines(file.body(chain))) {
 		const code = file.code[i];
 		const m = code.match(/^\s*([A-Za-z_]\w*)\s*(\(|,|;|$)/);
-		if (m && !/\b(public|private|protected|static|final)\b/.test(code)) {
+		if (m) {
 			const raw = file.lines[i].match(/^\s*\w+\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)/);
 			out.push(raw ? unescape(raw[1]) : m[1]);
 		}
@@ -283,12 +292,16 @@ export function metadataOutputs(root, fail, warning) {
 		if (!decl || decl[1] !== file.topLevel) continue;
 		const where = file.rel;
 		const keyExpr = file.returnOf('key');
-		const key = keyExpr && (literalConcat(keyExpr) ?? file.stringConstant(keyExpr));
+		const key = keyExpr && (literalConcat(keyExpr) ?? (/^\w+$/.test(keyExpr) ? file.stringConstant(keyExpr) : null));
 		if (!key) { fail(`${where}: key() must return a string literal or a static final String constant.`); continue; }
 		const descExpr = file.returnOf('description');
 		const description = descExpr && literalConcat(descExpr);
 		if (!description) {
 			fail(`${where}: description() must return a string literal (or literals joined with +) — it is the docs text of the '${key}' metadata.`);
+			continue;
+		}
+		if (!file.body([file.topLevel])) {
+			fail(`${where}: cannot find the end of class ${file.topLevel} (unbalanced braces).`);
 			continue;
 		}
 		const rows = [];
