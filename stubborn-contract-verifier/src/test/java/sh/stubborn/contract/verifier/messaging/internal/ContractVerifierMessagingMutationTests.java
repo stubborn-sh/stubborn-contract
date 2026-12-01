@@ -63,6 +63,15 @@ class ContractVerifierMessagingMutationTests {
 	}
 
 	@Test
+	void receive_returns_null_when_nothing_was_received() {
+		ContractVerifierMessaging<Object> messaging = new ContractVerifierMessaging<>(new CapturingSender(),
+				new StubReceiver(null));
+
+		assertThat(messaging.receive("queue")).isNull();
+		assertThat(messaging.receive("queue", new YamlContract())).isNull();
+	}
+
+	@Test
 	void receive_wraps_contract_message_payload_and_headers() {
 		Map<String, Object> headers = new HashMap<>();
 		headers.put("h", "1");

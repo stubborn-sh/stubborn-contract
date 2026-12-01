@@ -87,6 +87,12 @@ public class ContractVerifierMessaging<M> {
 	}
 
 	protected @Nullable ContractVerifierMessage convert(@Nullable M receive) {
+		if (receive == null) {
+			// nothing was received: the generated test's assertThat(response).isNotNull()
+			// must fail, also for a contract without body or header assertions (a
+			// tombstone)
+			return null;
+		}
 		if (receive instanceof ContractMessage message) {
 			return new ContractVerifierMessage(message.getPayload(), message.getHeaders());
 		}
