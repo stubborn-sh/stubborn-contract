@@ -1,0 +1,9 @@
+{
+  "type": "record",
+  "name": "Book",
+  "namespace": "sh.stubborn.contract.verifier.messaging.avro",
+  "fields": [
+    {"name": "isbn", "type": "string"},
+    {"name": "title", "type": "string"}
+  ]
+}

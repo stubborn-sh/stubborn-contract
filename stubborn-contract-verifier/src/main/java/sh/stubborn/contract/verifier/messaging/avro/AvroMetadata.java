@@ -30,6 +30,16 @@ import org.jspecify.annotations.Nullable;
  * </pre>
  *
  * <p>
+ * Alternatively, {@code schemaFromFile} points to a schema file relative to the contract,
+ * the same way {@code bodyFromFile} does. Its contents are read when the contract is
+ * parsed and inlined as {@code schema}: <pre>
+ * metadata:
+ *   kafka:
+ *     avro:
+ *       schemaFromFile: Book.avsc
+ * </pre>
+ *
+ * <p>
  * The Schema Registry URL is configured globally via
  * {@code spring.kafka.properties.schema.registry.url}.
  *
@@ -45,6 +55,13 @@ public final class AvroMetadata {
 	private @Nullable String schema;
 
 	/**
+	 * Path to an Avro schema file ({@code .avsc}), relative to the contract file. Its
+	 * contents are inlined as {@link #getSchema() schema} when the contract is parsed.
+	 * Mutually exclusive with {@code schema}.
+	 */
+	private @Nullable String schemaFromFile;
+
+	/**
 	 * Returns the Avro schema path or inline schema JSON.
 	 * @return the schema
 	 */
@@ -58,6 +75,22 @@ public final class AvroMetadata {
 	 */
 	public void setSchema(final String value) {
 		this.schema = value;
+	}
+
+	/**
+	 * Returns the path to the Avro schema file, relative to the contract file.
+	 * @return the schema file path
+	 */
+	public @Nullable String getSchemaFromFile() {
+		return this.schemaFromFile;
+	}
+
+	/**
+	 * Sets the path to the Avro schema file, relative to the contract file.
+	 * @param value the schema file path
+	 */
+	public void setSchemaFromFile(final String value) {
+		this.schemaFromFile = value;
 	}
 
 }

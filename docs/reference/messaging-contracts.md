@@ -158,6 +158,34 @@ runner use for Kafka. All `kafka` metadata entries:
 
 <!--@include: ./_generated/metadata-kafka.md-->
 
+### Avro payloads
+
+To send an output message Avro-serialized, give the contract a schema under
+`metadata.kafka.avro`. Use `schema` for a `classpath:` location, a filesystem path or inline
+schema JSON:
+
+```yaml
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/Book.avsc
+```
+
+Or use `schemaFromFile` to keep the `.avsc` next to the contract. Like `bodyFromFile`, the path
+is relative to the contract file. Its contents are read when the contract is parsed and inlined
+as `schema`, so the generated producer tests and the stub runner both get the schema without
+the file being on their classpath:
+
+```yaml
+metadata:
+  kafka:
+    avro:
+      schemaFromFile: Book.avsc
+```
+
+Set either `schema` or `schemaFromFile`, not both; a contract with both fails to parse, and so
+does one whose `schemaFromFile` points to a missing file.
+
 ## Spring Cloud Stream
 
 With Spring Cloud Stream, the `sentTo` value maps to a **binding name** (not a topic name):

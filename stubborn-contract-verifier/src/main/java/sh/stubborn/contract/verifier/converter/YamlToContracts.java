@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -53,6 +54,7 @@ import sh.stubborn.contract.spec.internal.OutputMessage;
 import sh.stubborn.contract.spec.internal.Request;
 import sh.stubborn.contract.spec.internal.Response;
 import sh.stubborn.contract.spec.internal.Url;
+import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
 import sh.stubborn.contract.verifier.util.ContentType;
 import sh.stubborn.contract.verifier.util.ContentUtils;
 import sh.stubborn.contract.verifier.util.NamesUtil;
@@ -71,6 +73,12 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * @since 1.0.0
  */
 class YamlToContracts {
+
+	private static final String AVRO_KEY = "avro";
+
+	private static final String AVRO_SCHEMA_KEY = "schema";
+
+	private static final String AVRO_SCHEMA_FROM_FILE_KEY = "schemaFromFile";
 
 	Collection<Contract> convertFrom(File contractFile) {
 		ClassLoader classLoader = YamlContractConverter.class.getClassLoader();
@@ -128,8 +136,36 @@ class YamlToContracts {
 
 	private void mapMetadata(YamlContract yamlContract, Contract dslContract) {
 		if (yamlContract.metadata != null) {
-			dslContract.metadata(yamlContract.metadata);
+			dslContract.metadata(inlineAvroSchemaFromFile(yamlContract.metadata));
 		}
+	}
+
+	/**
+	 * Replaces {@code kafka.avro.schemaFromFile} with {@code kafka.avro.schema} holding
+	 * the file's contents. The file is resolved like {@code bodyFromFile}: relative to
+	 * the contract's directory. Returns the metadata untouched when there is nothing to
+	 * resolve, and never mutates the given map.
+	 * @param metadata the contract metadata as parsed from YAML
+	 * @return the metadata with the Avro schema file inlined
+	 */
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> inlineAvroSchemaFromFile(Map<String, Object> metadata) {
+		if (!(metadata.get(KafkaMetadata.METADATA_KEY) instanceof Map<?, ?> kafka)
+				|| !(kafka.get(AVRO_KEY) instanceof Map<?, ?> avro) || avro.get(AVRO_SCHEMA_FROM_FILE_KEY) == null) {
+			return metadata;
+		}
+		if (avro.get(AVRO_SCHEMA_KEY) != null) {
+			throw new IllegalStateException("Contract metadata [kafka.avro] sets both [" + AVRO_SCHEMA_KEY + "] and ["
+					+ AVRO_SCHEMA_FROM_FILE_KEY + "]; set only one of them");
+		}
+		Map<String, Object> resolvedAvro = new LinkedHashMap<>((Map<String, Object>) avro);
+		String schemaFile = String.valueOf(resolvedAvro.remove(AVRO_SCHEMA_FROM_FILE_KEY));
+		resolvedAvro.put(AVRO_SCHEMA_KEY, file(schemaFile));
+		Map<String, Object> resolvedKafka = new LinkedHashMap<>((Map<String, Object>) kafka);
+		resolvedKafka.put(AVRO_KEY, resolvedAvro);
+		Map<String, Object> resolved = new LinkedHashMap<>(metadata);
+		resolved.put(KafkaMetadata.METADATA_KEY, resolvedKafka);
+		return resolved;
 	}
 
 	private void mapInProgress(YamlContract yamlContract, Contract dslContract) {

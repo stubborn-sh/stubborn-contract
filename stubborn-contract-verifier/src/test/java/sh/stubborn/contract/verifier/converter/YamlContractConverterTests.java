@@ -1118,4 +1118,49 @@ class YamlContractConverterTests {
 		assertThat(this.converter.isAccepted(oa3File)).isFalse();
 	}
 
+	@Test
+	void should_inline_avro_schema_from_file_relative_to_the_contract() throws Exception {
+		File contractFile = resourceFile("/yml/avro_schema_from_file/contract_message_avro_schema_from_file.yml");
+		String expectedSchema = Files.readString(resourceFile("/yml/avro_schema_from_file/Book.avsc").toPath());
+
+		Contract contract = this.converter.convertFrom(contractFile).iterator().next();
+
+		assertThat(contract.getMetadata()).extractingByKey("kafka", InstanceOfAssertFactories.MAP)
+			.extractingByKey("avro", InstanceOfAssertFactories.MAP)
+			.doesNotContainKey("schemaFromFile")
+			.extractingByKey("schema", InstanceOfAssertFactories.STRING)
+			.isEqualToIgnoringWhitespace(expectedSchema);
+	}
+
+	@Test
+	void should_keep_the_inlined_avro_schema_when_converting_back_to_yaml() throws Exception {
+		File contractFile = resourceFile("/yml/avro_schema_from_file/contract_message_avro_schema_from_file.yml");
+		String expectedSchema = Files.readString(resourceFile("/yml/avro_schema_from_file/Book.avsc").toPath());
+
+		YamlContract yamlContract = this.converter.convertTo(this.converter.convertFrom(contractFile)).get(0);
+
+		assertThat(yamlContract.metadata).extractingByKey("kafka", InstanceOfAssertFactories.MAP)
+			.extractingByKey("avro", InstanceOfAssertFactories.MAP)
+			.doesNotContainKey("schemaFromFile")
+			.extractingByKey("schema", InstanceOfAssertFactories.STRING)
+			.isEqualToIgnoringWhitespace(expectedSchema);
+	}
+
+	@Test
+	void should_fail_when_both_avro_schema_and_schema_from_file_are_set() {
+		File contractFile = resourceFile(
+				"/yml/avro_schema_from_file/contract_message_avro_schema_and_schema_from_file.yml");
+
+		assertThatThrownBy(() -> this.converter.convertFrom(contractFile)).isInstanceOf(IllegalStateException.class)
+			.hasStackTraceContaining("schemaFromFile");
+	}
+
+	@Test
+	void should_fail_when_avro_schema_file_does_not_exist() {
+		File contractFile = resourceFile("/yml/avro_schema_from_file/contract_message_avro_missing_schema_file.yml");
+
+		assertThatThrownBy(() -> this.converter.convertFrom(contractFile)).isInstanceOf(IllegalStateException.class)
+			.hasStackTraceContaining("DoesNotExist.avsc");
+	}
+
 }
