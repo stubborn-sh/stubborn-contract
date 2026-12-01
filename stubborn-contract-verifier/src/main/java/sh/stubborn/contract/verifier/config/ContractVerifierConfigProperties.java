@@ -36,6 +36,12 @@ public class ContractVerifierConfigProperties {
 	private static final Log log = LogFactory.getLog(ContractVerifierConfigProperties.class);
 
 	/**
+	 * Key in the plugins' {@code contractsProperties} that turns on
+	 * {@link #setAssertAvroTypes(Boolean)}.
+	 */
+	public static final String ASSERT_AVRO_TYPES_PROPERTY = "assertAvroTypes";
+
+	/**
 	 * For which unit test library tests should be generated.
 	 */
 	private TestFramework testFramework = TestFramework.JUNIT5;
@@ -138,6 +144,14 @@ public class ContractVerifierConfigProperties {
 	 * explicitly will be disabled.
 	 */
 	private Boolean assertJsonSize = false;
+
+	/**
+	 * Incubating feature. For a messaging contract that declares
+	 * {@code metadata.kafka.avro.schema}, generates typed assertions on the received Avro
+	 * record instead of comparing its JSON form. If not turned on explicitly will be
+	 * disabled.
+	 */
+	private Boolean assertAvroTypes = false;
 
 	/**
 	 * A regular expression that matches contracts. Especially useful when using a single
@@ -335,6 +349,14 @@ public class ContractVerifierConfigProperties {
 
 	public void setAssertJsonSize(Boolean assertJsonSize) {
 		this.assertJsonSize = assertJsonSize;
+	}
+
+	public Boolean getAssertAvroTypes() {
+		return this.assertAvroTypes;
+	}
+
+	public void setAssertAvroTypes(Boolean assertAvroTypes) {
+		this.assertAvroTypes = assertAvroTypes;
 	}
 
 	public String getIncludedContracts() {

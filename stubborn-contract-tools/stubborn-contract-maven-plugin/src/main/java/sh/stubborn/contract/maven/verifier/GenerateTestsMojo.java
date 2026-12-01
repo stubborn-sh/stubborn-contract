@@ -348,6 +348,8 @@ public class GenerateTestsMojo extends AbstractMojo {
 		config.setExcludedFiles(this.excludedFiles);
 		config.setIncludedFiles(this.includedFiles);
 		config.setAssertJsonSize(this.assertJsonSize);
+		config.setAssertAvroTypes(Boolean
+			.parseBoolean(this.contractsProperties.get(ContractVerifierConfigProperties.ASSERT_AVRO_TYPES_PROPERTY)));
 		config.setPackageWithBaseClasses(this.packageWithBaseClasses);
 		if (this.baseClassMappings != null) {
 			config.setBaseClassMappings(mappingsToMap());

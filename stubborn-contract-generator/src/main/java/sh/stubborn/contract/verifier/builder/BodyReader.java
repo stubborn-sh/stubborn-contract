@@ -52,6 +52,12 @@ class BodyReader {
 		return "fileToBytes(this, \"" + fileName + "\")";
 	}
 
+	String readBytesFromGeneratedFileString(SingleContractMetadata metadata, String fileName, byte[] bytes) {
+		String newFileName = classDataForMethod(metadata).getMethodName() + "_" + fileName;
+		writeFile(metadata, bytes, newFileName);
+		return "fileToBytes(this, \"" + newFileName + "\")";
+	}
+
 	String readStringFromFileString(SingleContractMetadata metadata, FromFileProperty property,
 			CommunicationType side) {
 		if (!Charset.defaultCharset().toString().equals(property.getCharset())) {
@@ -82,15 +88,19 @@ class BodyReader {
 	}
 
 	private void writeFileForBothIdeAndBuildTool(SingleContractMetadata metadata, byte[] bytes, String newFileName) {
-		GeneratedClassDataForMethod classDataForMethod = classDataForMethod(metadata);
-		java.nio.file.Path parent = classDataForMethod.testClassPath().getParent();
-		if (parent == null) {
-			parent = classDataForMethod.testClassPath();
+		if (!fileNextToTestClass(metadata, newFileName).exists()) {
+			writeFile(metadata, bytes, newFileName);
 		}
-		File newFile = new File(parent.toFile(), newFileName);
-		if (newFile.exists()) {
-			return;
-		}
+	}
+
+	private File fileNextToTestClass(SingleContractMetadata metadata, String newFileName) {
+		java.nio.file.Path testClassPath = classDataForMethod(metadata).testClassPath();
+		java.nio.file.Path parent = Objects.requireNonNullElse(testClassPath.getParent(), testClassPath);
+		return new File(parent.toFile(), newFileName);
+	}
+
+	private void writeFile(SingleContractMetadata metadata, byte[] bytes, String newFileName) {
+		File newFile = fileNextToTestClass(metadata, newFileName);
 		// for IDE
 		try {
 			Path path = newFile.toPath();
