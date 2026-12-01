@@ -230,6 +230,19 @@ public class WireMockSnippetTests {
 	}
 
 	@Test
+	public void should_keep_the_path_percent_encoded_as_the_request_sent_it() throws IOException {
+		String url = "https://foo/conversations/%2B31612345678/reply";
+		this.operation = operation(requestGet(url), response(), this.context);
+		WireMockSnippet snippet = new WireMockSnippet();
+
+		snippet.document(this.operation);
+
+		StubMapping stubMapping = writtenStubMapping();
+		assertThat(stubMapping.getRequest().getUrlPath()).isEqualTo("/conversations/%2B31612345678/reply");
+		assertThatStubMatchesRequestTo(stubMapping, url);
+	}
+
+	@Test
 	public void should_accept_request_cookies() throws IOException {
 		this.operation = operation(requestGetWithCookie(), response(), this.context);
 		WireMockSnippet snippet = new WireMockSnippet();
