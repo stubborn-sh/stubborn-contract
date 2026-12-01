@@ -127,13 +127,6 @@ public class GenerateTestsMojo extends AbstractMojo {
 	private boolean assertJsonSize;
 
 	/**
-	 * Optional features outside the core of contract testing, for example
-	 * {@code assertAvroTypes}.
-	 */
-	@Parameter
-	private Extras extras = new Extras();
-
-	/**
 	 * Patterns for which Spring Cloud Contract Verifier should generate @Ignored tests.
 	 */
 	@Parameter
@@ -355,7 +348,8 @@ public class GenerateTestsMojo extends AbstractMojo {
 		config.setExcludedFiles(this.excludedFiles);
 		config.setIncludedFiles(this.includedFiles);
 		config.setAssertJsonSize(this.assertJsonSize);
-		config.setAssertAvroTypes(this.extras.isAssertAvroTypes());
+		config.setAssertAvroTypes(Boolean
+			.parseBoolean(this.contractsProperties.get(ContractVerifierConfigProperties.ASSERT_AVRO_TYPES_PROPERTY)));
 		config.setPackageWithBaseClasses(this.packageWithBaseClasses);
 		if (this.baseClassMappings != null) {
 			config.setBaseClassMappings(mappingsToMap());

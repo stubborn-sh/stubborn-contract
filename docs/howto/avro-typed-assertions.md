@@ -8,7 +8,7 @@ Turn on `assertAvroTypes` to read the received record with the contract's Avro s
 
 The feature is incubating and off by default. Contracts generate the same tests as before until you turn it on.
 
-In Maven, turn it on under `extras`. The plugin brings Avro itself:
+Turn it on with the `assertAvroTypes` key in the plugin's `contractsProperties` map. In Maven, the plugin brings Avro itself:
 
 ```xml
 <plugin>
@@ -17,22 +17,22 @@ In Maven, turn it on under `extras`. The plugin brings Avro itself:
     <version>${stubborn-contract.version}</version>
     <extensions>true</extensions>
     <configuration>
-        <extras>
+        <contractsProperties>
             <assertAvroTypes>true</assertAvroTypes>
-        </extras>
+        </contractsProperties>
     </configuration>
 </plugin>
 ```
 
-In Gradle, turn it on in the `extras` block. The test generator sees your `contractTest` runtime classpath, so Avro on that classpath is enough:
+In Gradle, the test generator sees your `contractTest` runtime classpath, so Avro on that classpath is enough:
 
 ```groovy
 contracts {
-    extras {
-        assertAvroTypes = true
-    }
+    contractsProperties = [assertAvroTypes: "true"]
 }
 ```
+
+Any other value than `true`, or no key, leaves the feature off.
 
 ## Which Contracts It Applies To
 

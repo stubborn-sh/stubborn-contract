@@ -54,6 +54,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.api.tasks.testing.Test;
 import org.gradle.testing.base.TestingExtension;
 import org.gradle.util.GradleVersion;
+import sh.stubborn.contract.verifier.config.ContractVerifierConfigProperties;
 import sh.stubborn.contract.verifier.config.TestFramework;
 
 /**
@@ -285,7 +286,11 @@ public class StubbornContractGradlePlugin implements Plugin<Project> {
 			generateServerTestsTask.getBaseClassMappings()
 					.convention(extension.getBaseClassMappings().getBaseClassMappings());
 			generateServerTestsTask.getAssertJsonSize().convention(extension.getAssertJsonSize());
-			generateServerTestsTask.getAssertAvroTypes().convention(extension.getExtras().getAssertAvroTypes());
+			generateServerTestsTask.getAssertAvroTypes()
+				.convention(extension.getContractsProperties()
+					.getting(ContractVerifierConfigProperties.ASSERT_AVRO_TYPES_PROPERTY)
+					.map(Boolean::parseBoolean)
+					.orElse(false));
 			generateServerTestsTask.getFailOnInProgress().convention(extension.getFailOnInProgress());
 			generateServerTestsTask.getClasspath()
 					.from(project.getConfigurations().getByName(CONTRACT_TEST_GENERATOR_RUNTIME_CLASSPATH_CONFIGURATION_NAME));

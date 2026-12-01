@@ -228,8 +228,8 @@ class ContractVerifierTest {
 	}
 
 	@Test
-	@DisplayName("should pass assertAvroTypes from extras to the test generation task")
-	void shouldPassAssertAvroTypesFromExtrasToTheTestGenerationTask() {
+	@DisplayName("should pass assertAvroTypes from contractsProperties to the test generation task")
+	void shouldPassAssertAvroTypesFromContractsPropertiesToTheTestGenerationTask() {
 		project().getPlugins().apply(StubbornContractGradlePlugin.class);
 		ContractVerifierExtension extension = Objects
 			.requireNonNull(project().getExtensions().findByType(ContractVerifierExtension.class));
@@ -237,7 +237,7 @@ class ContractVerifierTest {
 			.getByName(GenerateServerTestsTask.TASK_NAME);
 		then(task.getAssertAvroTypes().get()).isFalse();
 
-		extension.extras((extras) -> extras.setAssertAvroTypes(true));
+		extension.setContractsProperties(Map.of("assertAvroTypes", "true"));
 
 		then(task.getAssertAvroTypes().get()).isTrue();
 	}

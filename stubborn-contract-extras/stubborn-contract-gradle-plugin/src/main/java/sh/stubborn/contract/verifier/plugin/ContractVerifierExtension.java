@@ -135,12 +135,6 @@ public class ContractVerifierExtension implements Serializable {
 	private final Property<Boolean> assertJsonSize;
 
 	/**
-	 * Optional features outside the core of contract testing, for example
-	 * {@code assertAvroTypes}.
-	 */
-	private final Extras extras;
-
-	/**
 	 * When enabled, this flag will tell stub runner to throw an exception when no stubs /
 	 * contracts were found.
 	 */
@@ -250,7 +244,6 @@ public class ContractVerifierExtension implements Serializable {
 		this.stubsOutputDir = objects.directoryProperty().convention(layout.getBuildDirectory().dir("stubs"));
 		this.stubsSuffix = objects.property(String.class).convention("stubs");
 		this.assertJsonSize = objects.property(Boolean.class).convention(false);
-		this.extras = objects.newInstance(Extras.class);
 		this.failOnNoContracts = objects.property(Boolean.class).convention(true);
 		this.failOnInProgress = objects.property(Boolean.class).convention(true);
 		this.contractRepository = objects.newInstance(ContractRepository.class);
@@ -418,14 +411,6 @@ public class ContractVerifierExtension implements Serializable {
 
 	public void setAssertJsonSize(boolean assertJsonSize) {
 		this.assertJsonSize.set(assertJsonSize);
-	}
-
-	public Extras getExtras() {
-		return extras;
-	}
-
-	public void extras(Action<Extras> action) {
-		action.execute(extras);
 	}
 
 	public Property<Boolean> getFailOnNoContracts() {
@@ -777,43 +762,6 @@ public class ContractVerifierExtension implements Serializable {
 		public String toString() {
 			return "PublishStubsToScm{" + "contractDependency=" + contractDependency + ", contractRepository="
 					+ contractRepository + '}';
-		}
-
-	}
-
-	/**
-	 * Optional features outside the core of contract testing, kept apart from the core
-	 * configuration the same way contracts keep them under {@code metadata}.
-	 *
-	 * @author Jakub Havlik
-	 * @since 0.2.5
-	 */
-	public static class Extras implements Serializable {
-
-		/**
-		 * Incubating feature. For a messaging contract that declares
-		 * {@code metadata.kafka.avro.schema}, generates typed assertions on the received
-		 * Avro record instead of comparing its JSON form. If not turned on explicitly will
-		 * be disabled.
-		 */
-		private final Property<Boolean> assertAvroTypes;
-
-		@Inject
-		public Extras(ObjectFactory objects) {
-			this.assertAvroTypes = objects.property(Boolean.class).convention(false);
-		}
-
-		public Property<Boolean> getAssertAvroTypes() {
-			return assertAvroTypes;
-		}
-
-		public void setAssertAvroTypes(boolean assertAvroTypes) {
-			this.assertAvroTypes.set(assertAvroTypes);
-		}
-
-		@Override
-		public String toString() {
-			return "Extras{" + "assertAvroTypes=" + assertAvroTypes.getOrNull() + '}';
 		}
 
 	}

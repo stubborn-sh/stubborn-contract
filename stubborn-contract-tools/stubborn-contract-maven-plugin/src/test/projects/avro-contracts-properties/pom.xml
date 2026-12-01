@@ -23,7 +23,7 @@
 	<modelVersion>4.0.0</modelVersion>
 
 	<groupId>org.springframework.cloud.verifier.sample</groupId>
-	<artifactId>avro-extras</artifactId>
+	<artifactId>avro-contracts-properties</artifactId>
 	<version>0.1</version>
 
 	<build>
@@ -32,9 +32,9 @@
 				<groupId>sh.stubborn</groupId>
 				<artifactId>stubborn-contract-maven-plugin</artifactId>
 				<configuration>
-					<extras>
+					<contractsProperties>
 						<assertAvroTypes>true</assertAvroTypes>
-					</extras>
+					</contractsProperties>
 				</configuration>
 			</plugin>
 		</plugins>

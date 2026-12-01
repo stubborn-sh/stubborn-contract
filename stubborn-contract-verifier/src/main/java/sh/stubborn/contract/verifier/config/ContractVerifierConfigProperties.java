@@ -36,6 +36,12 @@ public class ContractVerifierConfigProperties {
 	private static final Log log = LogFactory.getLog(ContractVerifierConfigProperties.class);
 
 	/**
+	 * Key in the plugins' {@code contractsProperties} that turns on
+	 * {@link #setAssertAvroTypes(Boolean)}.
+	 */
+	public static final String ASSERT_AVRO_TYPES_PROPERTY = "assertAvroTypes";
+
+	/**
 	 * For which unit test library tests should be generated.
 	 */
 	private TestFramework testFramework = TestFramework.JUNIT5;

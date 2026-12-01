@@ -55,8 +55,8 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 
 	@Test
 	@InjectMojo(goal = "generateTests", pom = "pom.xml")
-	@Basedir("src/test/projects/avro-extras")
-	void shouldGenerateTypedAvroAssertionsWhenTurnedOnInExtras(GenerateTestsMojo mojo) throws Exception {
+	@Basedir("src/test/projects/avro-contracts-properties")
+	void shouldGenerateTypedAvroAssertionsWhenTurnedOnInContractsProperties(GenerateTestsMojo mojo) throws Exception {
 		Path targetDir = prepareTargetDir(mojo);
 
 		mojo.execute();
