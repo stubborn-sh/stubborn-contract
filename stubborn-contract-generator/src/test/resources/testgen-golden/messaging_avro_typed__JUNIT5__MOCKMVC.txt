@@ -35,7 +35,7 @@ public class ContractTest {
 			assertThat(response).isNotNull();
 
 		// and:
-			GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith("{/"type/":/"record/",/"name/":/"OrderCreated/",/"namespace/":/"com.example.orders/",/"fields/":[{/"name/":/"orderId/",/"type/":/"string/"},{/"name/":/"quantity/",/"type/":/"int/"},{/"name/":/"createdAt/",/"type/":{/"type/":/"long/",/"logicalType/":/"timestamp-millis/"}},{/"name/":/"status/",/"type/":{/"type/":/"enum/",/"name/":/"OrderStatus/",/"symbols/":[/"NEW/",/"PAID/"]}},{/"name/":/"customer/",/"type/":{/"type/":/"record/",/"name/":/"Customer/",/"fields/":[{/"name/":/"name/",/"type/":/"string/"}]}},{/"name/":/"lines/",/"type/":{/"type/":/"array/",/"items/":{/"type/":/"record/",/"name/":/"OrderLine/",/"fields/":[{/"name/":/"sku/",/"type/":/"string/"}]}}},{/"name/":/"note/",/"type/":[/"null/",/"string/"],/"default/":null}]}");
+			GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(fileToBytes(this, "contract_reader_schema.avsc"));
 			avroRecord.field("orderId").matches("o-[0-9]+");
 			avroRecord.field("quantity").isEqualTo(2);
 			avroRecord.field("createdAt").isEqualTo(1795601730000L);

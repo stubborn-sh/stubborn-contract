@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -113,6 +114,17 @@ public final class GenericRecordAssert {
 	 * resolved by name, promoted ({@code int} to {@code long}, {@code bytes} to
 	 * {@code string}, ...) and defaulted, and fields the reader does not know are
 	 * dropped. Logical types are not part of the check, as in Schema Registry.
+	 * @param readerSchema the reader schema, as UTF-8 encoded Avro JSON
+	 * @return the assertion on the record as the reader sees it
+	 * @throws AssertionError when the record's schema cannot be read with the reader
+	 * schema
+	 */
+	public GenericRecordAssert readWith(byte[] readerSchema) {
+		return readWith(new String(readerSchema, StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Same as {@link #readWith(byte[])}, with the reader schema as a string.
 	 * @param readerSchema the reader schema, as Avro JSON
 	 * @return the assertion on the record as the reader sees it
 	 * @throws AssertionError when the record's schema cannot be read with the reader

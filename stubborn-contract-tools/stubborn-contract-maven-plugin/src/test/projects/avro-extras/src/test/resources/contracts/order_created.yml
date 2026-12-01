@@ -1,0 +1,11 @@
+label: order_created
+input:
+  triggeredBy: createOrder()
+outputMessage:
+  sentTo: orders
+  body:
+    orderId: o-1
+metadata:
+  kafka:
+    avro:
+      schema: '{"type":"record","name":"OrderCreated","namespace":"com.example.orders","fields":[{"name":"orderId","type":"string"}]}'

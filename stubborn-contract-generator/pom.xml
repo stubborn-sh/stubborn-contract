@@ -8,7 +8,6 @@
 		<stubborn.no-spring.skip>false</stubborn.no-spring.skip>
 		<stubborn.no-groovy-transform.skip>false</stubborn.no-groovy-transform.skip>
 		<javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
-		<avro.version>1.12.1</avro.version>
 		<kafka-avro-serializer.version>8.3.1</kafka-avro-serializer.version>
 	</properties>
 	<parent>

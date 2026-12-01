@@ -23,6 +23,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -52,15 +54,17 @@ class MessagingMethodBodyBuilderTests {
 
 	SingleTestGenerator.GeneratedClassData generatedClassData;
 
+	File resourceDir;
+
 	@BeforeEach
 	void setup() throws URISyntaxException {
 		this.properties = new ContractVerifierConfigProperties();
 		this.properties.setAssertJsonSize(true);
-		File resourceDir = new File(MessagingMethodBodyBuilderTests.class.getResource(".").toURI());
-		this.properties.setGeneratedTestSourcesDir(resourceDir);
-		this.properties.setGeneratedTestResourcesDir(resourceDir);
+		this.resourceDir = new File(MessagingMethodBodyBuilderTests.class.getResource(".").toURI());
+		this.properties.setGeneratedTestSourcesDir(this.resourceDir);
+		this.properties.setGeneratedTestResourcesDir(this.resourceDir);
 		this.generatedClassData = new SingleTestGenerator.GeneratedClassData("foo", "com.example",
-				resourceDir.toPath());
+				this.resourceDir.toPath());
 	}
 
 	private String singleTestGenerator(Contract contractDsl) {
@@ -593,7 +597,7 @@ class MessagingMethodBodyBuilderTests {
 	static Stream<Arguments> shouldGenerateTypedAvroAssertions() {
 		List<String> java = List.of("import sh.stubborn.contract.verifier.messaging.avro.GenericRecordAssert;",
 				"import static sh.stubborn.contract.verifier.messaging.avro.GenericRecordAssert.assertThatAvro;",
-				"GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(\"{\\\"type\\\":\\\"record\\\",\\\"name\\\":\\\"OrderCreated\\\"",
+				"GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(fileToBytes(this, \"_reader_schema.avsc\"));",
 				"avroRecord.field(\"orderId\").isEqualTo(\"o-1\");", "avroRecord.field(\"quantity\").isEqualTo(2);",
 				"avroRecord.field(\"createdAt\").isEqualTo(1700000000000L);",
 				"avroRecord.field(\"total\").isEqualTo(new java.math.BigDecimal(\"19.99\"));",
@@ -607,7 +611,7 @@ class MessagingMethodBodyBuilderTests {
 				"avroRecord.field(\"coupon\").isEqualTo(\"WELCOME\");");
 		List<String> groovy = List.of("import sh.stubborn.contract.verifier.messaging.avro.GenericRecordAssert\n",
 				"import static sh.stubborn.contract.verifier.messaging.avro.GenericRecordAssert.assertThatAvro\n",
-				"GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(",
+				"GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(fileToBytes(this, \"_reader_schema.avsc\"))\n",
 				"avroRecord.field('orderId').isEqualTo('o-1')\n", "avroRecord.field('quantity').isEqualTo(2)\n",
 				"avroRecord.field('createdAt').isEqualTo(1700000000000L)\n",
 				"avroRecord.field('total').isEqualTo(new java.math.BigDecimal('19.99'))\n",
@@ -728,7 +732,7 @@ class MessagingMethodBodyBuilderTests {
 	}
 
 	@Test
-	void should_read_the_avro_schema_from_the_classpath() {
+	void should_read_the_avro_schema_from_the_classpath() throws IOException {
 		Contract contractDsl = contractFromGroovy(
 				avroContract("\t\tbody([orderId: 'o-1', quantity: 2])\n", "classpath:avro/order-created.avsc"));
 		this.properties.setTestFramework(TestFramework.JUNIT5);
@@ -736,8 +740,53 @@ class MessagingMethodBodyBuilderTests {
 
 		String test = singleTestGenerator(contractDsl);
 
-		assertThat(test).contains("readWith(\"{\\\"type\\\":\\\"record\\\",\\\"name\\\":\\\"OrderCreated\\\"",
+		assertThat(test).contains("readWith(fileToBytes(this, \"_reader_schema.avsc\"))",
 				"avroRecord.field(\"quantity\").isEqualTo(2);");
+		assertThat(readerSchemaFile()).contains("\"name\":\"OrderCreated\"");
+	}
+
+	@Test
+	void should_compile_a_test_whose_reader_schema_exceeds_the_java_string_constant_limit(@TempDir Path directory)
+			throws IOException {
+		String doc = "x".repeat(100);
+		String fields = IntStream.range(0, 700)
+			.mapToObj((i) -> "{\"name\":\"f" + i + "\",\"type\":[\"null\",\"string\"],\"default\":null,\"doc\":\"" + doc
+					+ "\"}")
+			.collect(Collectors.joining(","));
+		String schema = "{\"type\":\"record\",\"name\":\"Huge\",\"fields\":[{\"name\":\"orderId\",\"type\":\"string\"},"
+				+ fields + "]}";
+		assertThat(schema.length()).isGreaterThan(65_535);
+		Path schemaFile = Files.writeString(directory.resolve("huge.avsc"), schema);
+		this.properties.setTestFramework(TestFramework.JUNIT5);
+		this.properties.setAssertAvroTypes(true);
+
+		String test = singleTestGenerator(contractFromGroovy(
+				avroContract("\t\tbody([orderId: 'o-1'])\n", schemaFile.toString().replace('\\', '/'))));
+
+		assertThat(test).doesNotContain(doc);
+		assertThat(readerSchemaFile()).contains("\"name\":\"f699\"");
+		SyntaxChecker.tryToCompile("junit", test);
+	}
+
+	@Test
+	void should_overwrite_a_stale_reader_schema_file() throws IOException {
+		this.properties.setTestFramework(TestFramework.JUNIT5);
+		this.properties.setAssertAvroTypes(true);
+		singleTestGenerator(contractFromGroovy(avroContract("\t\tbody([orderId: 'o-1'])\n", ORDER_CREATED_SCHEMA)));
+
+		singleTestGenerator(contractFromGroovy(avroContract("\t\tbody([orderId: 'o-1'])\n",
+				"{\"type\":\"record\",\"name\":\"Renamed\",\"fields\":[{\"name\":\"orderId\",\"type\":\"string\"}]}")));
+
+		assertThat(readerSchemaFile()).contains("\"name\":\"Renamed\"");
+	}
+
+	private String readerSchemaFile() throws IOException {
+		try (Stream<Path> files = Files.walk(this.resourceDir.toPath().getParent())) {
+			Path file = files.filter((path) -> path.getFileName().toString().equals("_reader_schema.avsc"))
+				.findFirst()
+				.orElseThrow();
+			return Files.readString(file);
+		}
 	}
 
 	@Test

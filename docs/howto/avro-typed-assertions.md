@@ -8,7 +8,7 @@ Turn on `assertAvroTypes` to read the received record with the contract's Avro s
 
 The feature is incubating and off by default. Contracts generate the same tests as before until you turn it on.
 
-In Maven, set the plugin parameter. The plugin brings Avro itself:
+In Maven, turn it on under `extras`. The plugin brings Avro itself:
 
 ```xml
 <plugin>
@@ -17,16 +17,20 @@ In Maven, set the plugin parameter. The plugin brings Avro itself:
     <version>${stubborn-contract.version}</version>
     <extensions>true</extensions>
     <configuration>
-        <assertAvroTypes>true</assertAvroTypes>
+        <extras>
+            <assertAvroTypes>true</assertAvroTypes>
+        </extras>
     </configuration>
 </plugin>
 ```
 
-In Gradle, set the extension property. The test generator sees your `contractTest` runtime classpath, so Avro on that classpath is enough:
+In Gradle, turn it on in the `extras` block. The test generator sees your `contractTest` runtime classpath, so Avro on that classpath is enough:
 
 ```groovy
 contracts {
-    assertAvroTypes = true
+    extras {
+        assertAvroTypes = true
+    }
 }
 ```
 
@@ -62,14 +66,14 @@ The schema can be:
 - a file path, resolved against the working directory and then against the contract's directory
 - `classpath:` followed by a resource path, resolved on the test generator's classpath. With Maven, add the jar that holds the schema as a plugin dependency.
 
-The schema is read once, when tests are generated, and written into the generated test. The test does not look it up again at run time.
+The schema is read once, when tests are generated, and written next to the generated test as `<contract file name>_reader_schema.avsc` in the generated test resources. The test reads that copy, so it does not resolve the original location at run time, and a schema of any size fits.
 
 Generation fails, naming the contract file, when a body value does not fit the schema (for example text for an `int` field, or a field the record does not have), or when a body matcher matches no field of the body.
 
 ## What Gets Generated
 
 ```java
-GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith("{\"type\":\"record\",...}");
+GenericRecordAssert avroRecord = assertThatAvro(response.getPayload()).readWith(fileToBytes(this, "order_created_reader_schema.avsc"));
 avroRecord.field("orderId").isEqualTo("o-1");
 avroRecord.field("createdAt").isNotNull();
 avroRecord.field("status").isEqualTo("PAID");

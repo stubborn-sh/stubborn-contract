@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -80,13 +81,13 @@ final class AvroBodyAssertions {
 		this.matchers = (bodyMatchers != null) ? bodyMatchers.matchers() : List.of();
 	}
 
-	static List<String> lines(BodyParser bodyParser, String schemaLocation, Path contractPath, Object body,
-			@Nullable BodyMatchers bodyMatchers) {
+	static List<String> lines(BodyParser bodyParser, String schemaLocation, Function<String, String> schemaFile,
+			Path contractPath, Object body, @Nullable BodyMatchers bodyMatchers) {
 		try {
 			Schema schema = parseSchema(schemaLocation, contractPath);
 			AvroBodyAssertions assertions = new AvroBodyAssertions(bodyParser, bodyMatchers);
 			assertions.lines.add("GenericRecordAssert " + RECORD + " = assertThatAvro(response.getPayload()).readWith("
-					+ bodyParser.quotedLongText(schema.toString()) + ")");
+					+ schemaFile.apply(schema.toString()) + ")");
 			assertions.walk(schema, body, FieldPath.ROOT, true);
 			assertions.failOnUnusedMatchers();
 			return assertions.lines;

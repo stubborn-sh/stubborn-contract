@@ -31,37 +31,60 @@ import static org.assertj.core.api.BDDAssertions.then;
 
 class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 
+	private static final String GENERATED_SOURCES = "generated-test-sources/contracts";
+
+	private static final String GENERATED_RESOURCES = "generated-test-resources/contracts";
+
 	@Test
 	@InjectMojo(goal = "generateTests", pom = "pom.xml")
 	@Basedir("src/test/projects/basic")
 	void shouldGenerateTestsFromContracts(GenerateTestsMojo mojo) throws Exception {
-		// given
-		Path projectDir = Path.of(MojoExtension.getBasedir());
-		Path targetDir = projectDir.resolve("target");
-		deleteDirectoryIfExists(targetDir);
-		Files.createDirectories(targetDir);
-		Path generatedSources = targetDir.resolve("generated-test-sources/contracts");
-		Path generatedResources = targetDir.resolve("generated-test-resources/contracts");
-		setupBuildPaths(mojo, targetDir);
-		MojoExtension.setVariableValueToObject(mojo, "generatedTestSourcesDir", generatedSources.toFile());
-		MojoExtension.setVariableValueToObject(mojo, "generatedTestResourcesDir", generatedResources.toFile());
-		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", false);
+		Path targetDir = prepareTargetDir(mojo);
 
-		// when
 		mojo.execute();
 
-		// then
+		Path generatedSources = targetDir.resolve(GENERATED_SOURCES);
 		then(Files.exists(generatedSources)).isTrue();
-		then(Files.exists(generatedResources)).isTrue();
-		List<Path> generatedJava;
-		try (Stream<Path> paths = Files.walk(generatedSources)) {
-			generatedJava = paths.filter((path) -> path.toString().endsWith(".java")).toList();
-		}
+		then(Files.exists(targetDir.resolve(GENERATED_RESOURCES))).isTrue();
+		List<Path> generatedJava = filesEndingWith(generatedSources, ".java");
 		then(generatedJava).isNotEmpty();
-		String generatedContent = Files.readString(generatedJava.get(0));
-		then(generatedContent).contains("/users");
+		then(Files.readString(generatedJava.get(0))).contains("/users");
 		MavenProject project = (MavenProject) MojoExtension.getVariableValueFromObject(mojo, "project");
 		then(project.getTestCompileSourceRoots()).contains(generatedSources.toString());
+	}
+
+	@Test
+	@InjectMojo(goal = "generateTests", pom = "pom.xml")
+	@Basedir("src/test/projects/avro-extras")
+	void shouldGenerateTypedAvroAssertionsWhenTurnedOnInExtras(GenerateTestsMojo mojo) throws Exception {
+		Path targetDir = prepareTargetDir(mojo);
+
+		mojo.execute();
+
+		List<Path> generatedJava = filesEndingWith(targetDir.resolve(GENERATED_SOURCES), ".java");
+		then(Files.readString(generatedJava.get(0)))
+			.contains("readWith(fileToBytes(this, \"order_created_reader_schema.avsc\"))")
+			.doesNotContain("assertThatJson");
+		then(filesEndingWith(targetDir.resolve(GENERATED_RESOURCES), "order_created_reader_schema.avsc")).hasSize(1);
+	}
+
+	private Path prepareTargetDir(GenerateTestsMojo mojo) throws Exception {
+		Path targetDir = Path.of(MojoExtension.getBasedir()).resolve("target");
+		deleteDirectoryIfExists(targetDir);
+		Files.createDirectories(targetDir);
+		setupBuildPaths(mojo, targetDir);
+		MojoExtension.setVariableValueToObject(mojo, "generatedTestSourcesDir",
+				targetDir.resolve(GENERATED_SOURCES).toFile());
+		MojoExtension.setVariableValueToObject(mojo, "generatedTestResourcesDir",
+				targetDir.resolve(GENERATED_RESOURCES).toFile());
+		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", false);
+		return targetDir;
+	}
+
+	private static List<Path> filesEndingWith(Path directory, String suffix) throws Exception {
+		try (Stream<Path> paths = Files.walk(directory)) {
+			return paths.filter((path) -> path.toString().endsWith(suffix)).toList();
+		}
 	}
 
 }

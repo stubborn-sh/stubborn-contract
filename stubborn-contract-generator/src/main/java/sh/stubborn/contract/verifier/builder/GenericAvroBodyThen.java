@@ -16,6 +16,7 @@
 
 package sh.stubborn.contract.verifier.builder;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -39,16 +40,21 @@ class GenericAvroBodyThen implements Then {
 
 	private static final boolean AVRO_PRESENT = isAvroPresent();
 
+	private static final String READER_SCHEMA_FILE = "reader_schema.avsc";
+
 	private final BlockBuilder blockBuilder;
 
 	private final GeneratedClassMetaData generatedClassMetaData;
 
 	private final BodyParser bodyParser;
 
+	private final BodyReader bodyReader;
+
 	GenericAvroBodyThen(BlockBuilder blockBuilder, GeneratedClassMetaData metaData, BodyParser bodyParser) {
 		this.blockBuilder = blockBuilder;
 		this.generatedClassMetaData = metaData;
 		this.bodyParser = bodyParser;
+		this.bodyReader = new BodyReader(metaData);
 	}
 
 	@Override
@@ -59,6 +65,8 @@ class GenericAvroBodyThen implements Then {
 		}
 		AvroBodyAssertions
 			.lines(this.bodyParser, Objects.requireNonNull(avroSchema(metadata)),
+					(schema) -> this.bodyReader.readBytesFromGeneratedFileString(metadata, READER_SCHEMA_FILE,
+							schema.getBytes(StandardCharsets.UTF_8)),
 					metadata.getContractMetadata().getPath(), this.bodyParser.convertResponseBody(metadata),
 					this.bodyParser.responseBodyMatchers(metadata))
 			.forEach(this.blockBuilder::addLineWithEnding);

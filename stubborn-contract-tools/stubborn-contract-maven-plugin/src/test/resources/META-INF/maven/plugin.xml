@@ -632,6 +632,13 @@ This parameter is only used when goal is executed outside of maven project.
           <editable>true</editable>
           <description></description>
         </parameter>
+        <parameter>
+          <name>extras</name>
+          <type>sh.stubborn.contract.maven.verifier.Extras</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Optional features outside the core of contract testing, for example assertAvroTypes.</description>
+        </parameter>
       </parameters>
       <configuration>
         <assertJsonSize implementation="boolean" default-value="false">${stubborn.contract.verifier.assert.size}</assertJsonSize>

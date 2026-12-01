@@ -82,6 +82,16 @@ class GenericRecordAssertTests {
 		}).doesNotThrowAnyException();
 	}
 
+	@Test
+	void should_read_with_a_utf8_encoded_reader_schema() {
+		GenericRecordAssert order = GenericRecordAssert.assertThatAvro(orderCreated())
+			.readWith(ORDER_CREATED_JSON
+				.replace("\"OrderCreated\",", "\"OrderCreated\", \"doc\": \"Bestellung für Kunden\",")
+				.getBytes(StandardCharsets.UTF_8));
+
+		assertThatCode(() -> order.field("orderId").isEqualTo("o-1")).doesNotThrowAnyException();
+	}
+
 	@ParameterizedTest(name = "writer {0} read as {1}")
 	@CsvSource(delimiter = '|',
 			textBlock = """

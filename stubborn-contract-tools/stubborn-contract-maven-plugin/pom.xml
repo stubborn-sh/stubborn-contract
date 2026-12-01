@@ -256,7 +256,7 @@
 		<dependency>
 			<groupId>org.apache.avro</groupId>
 			<artifactId>avro</artifactId>
-			<version>1.12.1</version>
+			<version>${avro.version}</version>
 			<!-- Avro's jackson-annotations is older than the one the contract YAML reader needs -->
 			<exclusions>
 				<exclusion>

@@ -228,6 +228,21 @@ class ContractVerifierTest {
 	}
 
 	@Test
+	@DisplayName("should pass assertAvroTypes from extras to the test generation task")
+	void shouldPassAssertAvroTypesFromExtrasToTheTestGenerationTask() {
+		project().getPlugins().apply(StubbornContractGradlePlugin.class);
+		ContractVerifierExtension extension = Objects
+			.requireNonNull(project().getExtensions().findByType(ContractVerifierExtension.class));
+		GenerateServerTestsTask task = (GenerateServerTestsTask) project().getTasks()
+			.getByName(GenerateServerTestsTask.TASK_NAME);
+		then(task.getAssertAvroTypes().get()).isFalse();
+
+		extension.extras((extras) -> extras.setAssertAvroTypes(true));
+
+		then(task.getAssertAvroTypes().get()).isTrue();
+	}
+
+	@Test
 	@DisplayName("should property merge scm repository settings for publishing stubs to scm")
 	void shouldPropertyMergeScmRepositorySettingsForPublishingStubsToScm() {
 		project().getPlugins().apply(StubbornContractGradlePlugin.class);
