@@ -63,6 +63,15 @@ class ContractVerifierMessagingMutationTests {
 	}
 
 	@Test
+	@SuppressWarnings("NullAway")
+	void is_created_without_a_sender_or_a_receiver() {
+		// a messaging setup may have only one side (e.g. a sender for the stub runner)
+		assertThat(new ContractVerifierMessaging<>(null, null)).isNotNull();
+		assertThat(new ContractVerifierMessaging<>(new CapturingSender(), null)).isNotNull();
+		assertThat(new ContractVerifierMessaging<>(null, new StubReceiver(null))).isNotNull();
+	}
+
+	@Test
 	void receive_returns_null_when_nothing_was_received() {
 		ContractVerifierMessaging<Object> messaging = new ContractVerifierMessaging<>(new CapturingSender(),
 				new StubReceiver(null));
