@@ -41,6 +41,7 @@ Metadata for Kafka based communication
 | `outputMessage.tombstone` | boolean | If `true`, the message is a tombstone: a record with a key and a `null` value, which deletes the key on a compacted topic. Leave out the `body`. The stub is published with a `null` value, and the generated test only checks a record with a `null` value. Only used under `outputMessage`. |
 | `avro` | object | Avro serialization metadata. Configures the schema used to serialize/deserialize messages on this Kafka topic. |
 | `avro.schema` | string | Classpath or filesystem path to the Avro schema file (`.avsc`), e.g. `classpath:avro/Book.avsc`. May also be an inline JSON schema string. |
+| `avro.schemaFromFile` | string | Path to an Avro schema file (`.avsc`), relative to the contract file. Its contents are inlined as `schema` when the contract is parsed. Mutually exclusive with `schema`. |
 
 ### `standalone`
 

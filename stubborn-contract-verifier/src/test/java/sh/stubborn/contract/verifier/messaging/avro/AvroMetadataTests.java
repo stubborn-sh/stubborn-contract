@@ -44,6 +44,20 @@ class AvroMetadataTests {
 	}
 
 	@Test
+	void should_parse_avro_schema_from_file_nested_under_kafka() throws Exception {
+		// @formatter:off
+		String yamlEntry = "kafka:\n"
+				+ "  avro:\n"
+				+ "    schemaFromFile: Book.avsc\n";
+		// @formatter:on
+
+		KafkaMetadata kafkaMetadata = KafkaMetadata
+			.fromMetadata(this.mapper.readerForMapOf(Object.class).readValue(yamlEntry));
+
+		then(kafkaMetadata.getAvro().getSchemaFromFile()).isEqualTo("Book.avsc");
+	}
+
+	@Test
 	void should_return_empty_avro_metadata_when_avro_key_is_absent() throws Exception {
 		// @formatter:off
 		String yamlEntry = "kafka:\n"
