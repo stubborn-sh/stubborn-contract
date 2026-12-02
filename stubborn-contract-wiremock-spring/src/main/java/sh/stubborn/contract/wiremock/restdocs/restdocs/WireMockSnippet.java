@@ -240,7 +240,7 @@ public class WireMockSnippet implements Snippet {
 	}
 
 	private UrlPattern requestPattern(Operation operation) {
-		return WireMock.urlPathEqualTo(operation.getRequest().getUri().getPath());
+		return WireMock.urlPathEqualTo(operation.getRequest().getUri().getRawPath());
 	}
 
 	private HttpHeaders responseHeaders(Operation operation) {
