@@ -27,6 +27,19 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
+      # The Gradle plugin (stubborn-contract-extras) is built by ./gradlew from Maven, and
+      # setup-java's cache only covers ~/.m2: without this, every run downloads Gradle and
+      # its dependencies again, and Maven Central rate-limits that (HTTP 429).
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('stubborn-contract-extras/**/*.gradle', 'stubborn-contract-extras/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Build stubborn-contract-build parent
         run: ./mvnw install -f stubborn-contract-build/pom.xml -DskipTests --no-transfer-progress
 
