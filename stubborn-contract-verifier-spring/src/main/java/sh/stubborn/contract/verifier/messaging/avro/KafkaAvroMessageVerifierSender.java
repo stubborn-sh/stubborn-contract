@@ -16,29 +16,28 @@
 
 package sh.stubborn.contract.verifier.messaging.avro;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericRecord;
-import org.apache.avro.generic.GenericRecordBuilder;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.jspecify.annotations.Nullable;
 import sh.stubborn.contract.verifier.converter.YamlContract;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
 
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.kafka.core.KafkaTemplate;
 
 /**
  * A {@link MessageVerifierSender} that Avro-serializes the contract payload before
  * sending it to a Kafka topic. The schema is read from {@link AvroMetadata} stored under
- * the {@code "avro"} key in the contract metadata. Missing or invalid configuration
- * throws an exception rather than silently skipping the send.
+ * the {@code "avro"} key in the contract metadata, and the record is built from the body
+ * by {@link AvroRecords}, so a {@code string} field stays a string even when its value
+ * looks like JSON. The record key is the {@code kafka.outputMessage.key} of the metadata,
+ * or else the {@code kafka_messageKey} header. Missing or invalid configuration throws an
+ * exception rather than silently skipping the send.
  *
  * <p>
  * The {@link KafkaTemplate} provided at construction time must be configured with
@@ -50,6 +49,13 @@ import org.springframework.kafka.core.KafkaTemplate;
  * @since 1.0.0
  */
 public final class KafkaAvroMessageVerifierSender implements MessageVerifierSender<Object> {
+
+	/**
+	 * The message header whose value is the record key when the contract's
+	 * {@code kafka.outputMessage} metadata sets no {@code key}; Spring Kafka's
+	 * {@code KafkaHeaders.KEY}.
+	 */
+	static final String MESSAGE_KEY_HEADER = "kafka_messageKey";
 
 	/**
 	 * The Kafka template used to send Avro-serialized records.
@@ -76,56 +82,28 @@ public final class KafkaAvroMessageVerifierSender implements MessageVerifierSend
 			throw new IllegalArgumentException("Contract or its metadata is null — cannot perform"
 					+ " Avro serialization for destination [" + destination + "]");
 		}
-		AvroMetadata avroMetadata = KafkaMetadata.fromMetadata(contract.metadata).getAvro();
-		if (avroMetadata == null || avroMetadata.getSchema() == null) {
+		Schema schema = AvroRecords.schemaOf(contract);
+		if (schema == null || payload == null) {
 			throw new IllegalArgumentException("No Avro schema configured in contract metadata —"
 					+ " cannot perform Avro serialization" + " for destination [" + destination + "]");
 		}
-		try {
-			Schema schema = parseSchema(avroMetadata.getSchema());
-			GenericRecord record = buildRecord(schema, payload);
-			ProducerRecord<String, Object> producerRecord = new ProducerRecord<>(destination, record);
-			if (headers != null) {
-				headers.forEach((key, value) -> producerRecord.headers()
-					.add(key, value.toString().getBytes(StandardCharsets.UTF_8)));
+		GenericRecord record = AvroRecords.toRecord(payload, schema);
+		Map<String, Object> outHeaders = new LinkedHashMap<>();
+		if (headers != null) {
+			outHeaders.putAll(headers);
+		}
+		String key = KafkaMetadata.fromMetadata(contract.metadata).getOutputMessage().getKey();
+		Object keyHeader = outHeaders.remove(MESSAGE_KEY_HEADER);
+		if (key == null && keyHeader != null) {
+			key = keyHeader.toString();
+		}
+		ProducerRecord<String, Object> producerRecord = new ProducerRecord<>(destination, key, record);
+		outHeaders.forEach((name, value) -> {
+			if (value != null) {
+				producerRecord.headers().add(name, value.toString().getBytes(StandardCharsets.UTF_8));
 			}
-			this.kafkaTemplate.send(producerRecord);
-		}
-		catch (IOException ex) {
-			throw new IllegalStateException("Failed to load Avro schema [" + avroMetadata.getSchema() + "]", ex);
-		}
-	}
-
-	private Schema parseSchema(final String schemaValue) throws IOException {
-		if (schemaValue.trim().startsWith("{")) {
-			return new Schema.Parser().parse(schemaValue);
-		}
-		InputStream inputStream;
-		if (schemaValue.startsWith("classpath:")) {
-			String path = schemaValue.substring("classpath:".length());
-			inputStream = new ClassPathResource(path).getInputStream();
-		}
-		else {
-			inputStream = new FileSystemResource(schemaValue).getInputStream();
-		}
-		try (InputStream is = inputStream) {
-			return new Schema.Parser().parse(is);
-		}
-	}
-
-	@SuppressWarnings("unchecked")
-	private GenericRecord buildRecord(final Schema schema, final Object payload) {
-		if (!(payload instanceof Map)) {
-			throw new IllegalArgumentException(
-					"Payload must be a Map to build a GenericRecord, got: " + payload.getClass());
-		}
-		Map<String, Object> payloadMap = (Map<String, Object>) payload;
-		GenericRecordBuilder builder = new GenericRecordBuilder(schema);
-		schema.getFields()
-			.stream()
-			.filter((field) -> payloadMap.containsKey(field.name()))
-			.forEach((field) -> builder.set(field, payloadMap.get(field.name())));
-		return builder.build();
+		});
+		this.kafkaTemplate.send(producerRecord);
 	}
 
 }

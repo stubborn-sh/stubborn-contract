@@ -160,26 +160,107 @@ class KafkaAvroMessageVerifierSenderTests {
 	}
 
 	@Test
-	void should_fail_when_StubRunnerExecutor_passes_a_JSON_string_payload_instead_of_a_map() throws Exception {
-		String contractYaml = """
+	void should_build_the_record_from_a_json_text_payload() throws Exception {
+		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue("""
 				label: book_returned
-				input:
-				  triggeredBy: publishBookReturned()
 				outputMessage:
 				  sentTo: book.returned
-				  body:
-				    isbn: "%s"
-				    title: "%s"
 				metadata:
 				  kafka:
 				    avro:
 				      schema: classpath:avro/Book.avsc
-				""".formatted(DUMMY_ISBN, DUMMY_TITLE);
-		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue(contractYaml);
+				""");
 		String jsonPayload = "{\"isbn\":\"%s\",\"title\":\"%s\"}".formatted(DUMMY_ISBN, DUMMY_TITLE);
 
-		assertThatThrownBy(() -> this.sender.send(jsonPayload, Map.of(), "book.returned", contract))
+		this.sender.send(jsonPayload, Map.of(), "book.returned", contract);
+
+		GenericRecord value = (GenericRecord) sentRecord().value();
+		assertThat(value.get("isbn").toString()).isEqualTo(DUMMY_ISBN);
+	}
+
+	@Test
+	void should_keep_a_json_looking_string_field_a_string() throws Exception {
+		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue("""
+				label: book_returned
+				outputMessage:
+				  sentTo: book.returned
+				metadata:
+				  kafka:
+				    avro:
+				      schema: classpath:avro/Book.avsc
+				""");
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("isbn", DUMMY_ISBN);
+		payload.put("title", "{}");
+
+		this.sender.send(payload, Map.of(), "book.returned", contract);
+
+		assertThat(((GenericRecord) sentRecord().value()).get("title")).isEqualTo("{}");
+	}
+
+	@Test
+	void should_key_the_record_by_the_message_key_header() throws Exception {
+		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue("""
+				label: book_returned
+				outputMessage:
+				  sentTo: book.returned
+				metadata:
+				  kafka:
+				    avro:
+				      schema: classpath:avro/Book.avsc
+				""");
+		Map<String, Object> payload = Map.of("isbn", DUMMY_ISBN, "title", DUMMY_TITLE);
+
+		this.sender.send(payload, Map.of(KafkaAvroMessageVerifierSender.MESSAGE_KEY_HEADER, DUMMY_ISBN),
+				"book.returned", contract);
+
+		ProducerRecord<String, Object> record = sentRecord();
+		assertThat(record.key()).isEqualTo(DUMMY_ISBN);
+		assertThat(record.headers().lastHeader(KafkaAvroMessageVerifierSender.MESSAGE_KEY_HEADER)).isNull();
+	}
+
+	@Test
+	void should_key_the_record_by_the_key_of_the_contract_metadata() throws Exception {
+		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue("""
+				label: book_returned
+				outputMessage:
+				  sentTo: book.returned
+				metadata:
+				  kafka:
+				    outputMessage:
+				      key: FROM-METADATA
+				    avro:
+				      schema: classpath:avro/Book.avsc
+				""");
+		Map<String, Object> payload = Map.of("isbn", DUMMY_ISBN, "title", DUMMY_TITLE);
+
+		this.sender.send(payload, Map.of(KafkaAvroMessageVerifierSender.MESSAGE_KEY_HEADER, "FROM-HEADER"),
+				"book.returned", contract);
+
+		assertThat(sentRecord().key()).isEqualTo("FROM-METADATA");
+	}
+
+	@Test
+	void should_fail_when_the_contract_has_no_avro_schema() throws Exception {
+		YamlContract contract = this.yamlMapper.readerFor(YamlContract.class).readValue("""
+				label: book_returned
+				outputMessage:
+				  sentTo: book.returned
+				metadata:
+				  kafka:
+				    outputMessage:
+				      key: KEY-1
+				""");
+
+		assertThatThrownBy(() -> this.sender.send(Map.of("isbn", DUMMY_ISBN), Map.of(), "book.returned", contract))
 			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@SuppressWarnings("unchecked")
+	private ProducerRecord<String, Object> sentRecord() {
+		ArgumentCaptor<ProducerRecord<String, Object>> captor = ArgumentCaptor.forClass(ProducerRecord.class);
+		verify(this.kafkaTemplate).send(captor.capture());
+		return captor.getValue();
 	}
 
 	private String headerValue(ProducerRecord<?, ?> record, String key) {

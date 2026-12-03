@@ -16,7 +16,10 @@
 
 package sh.stubborn.contract.verifier.messaging.kafka;
 
+import java.time.Duration;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 
 import sh.stubborn.contract.verifier.messaging.MessageVerifierReceiver;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
@@ -49,7 +52,9 @@ import org.springframework.kafka.core.KafkaTemplate;
  * Spring Boot autoconfigures from {@code spring.kafka.*} or a {@code @ServiceConnection}
  * Testcontainers Kafka), so the same test setup used with Spring Kafka keeps working —
  * only the underlying verifiers are now the Spring-free, plain {@code kafka-clients}
- * implementations.
+ * implementations. The sender gets all the template's producer properties, so a contract
+ * that declares an Avro schema is serialized against the application's
+ * {@code schema.registry.url} ({@code spring.kafka.properties.schema.registry.url}).
  *
  * @author Marcin Grzejszczak
  * @since 1.0.0
@@ -60,10 +65,12 @@ import org.springframework.kafka.core.KafkaTemplate;
 @AutoConfigureBefore({ ContractVerifierIntegrationConfiguration.class, NoOpContractVerifierAutoConfiguration.class })
 public class ContractVerifierKafkaConfiguration {
 
+	private static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
+
 	@Bean(destroyMethod = "close")
 	@ConditionalOnMissingBean(MessageVerifierSender.class)
 	StubbornKafkaMessageVerifierSender stubbornKafkaMessageVerifierSender(KafkaTemplate<String, Object> kafkaTemplate) {
-		return new StubbornKafkaMessageVerifierSender(resolveBootstrapServers(kafkaTemplate));
+		return new StubbornKafkaMessageVerifierSender(producerProperties(kafkaTemplate), SEND_TIMEOUT, null);
 	}
 
 	@Bean(destroyMethod = "close")
@@ -79,6 +86,19 @@ public class ContractVerifierKafkaConfiguration {
 	ContractVerifierMessaging<KafkaMessage> contractVerifierKafkaMessaging(MessageVerifierSender<KafkaMessage> sender,
 			MessageVerifierReceiver<KafkaMessage> receiver) {
 		return new ContractVerifierMessaging<>(sender, receiver);
+	}
+
+	/**
+	 * The application's producer properties, so the stubs reach the same broker, with the
+	 * same security settings, and an Avro contract is serialized against the same
+	 * {@code schema.registry.url}.
+	 * @param kafkaTemplate the application's Kafka template
+	 * @return its producer properties, with {@code bootstrap.servers} as one string
+	 */
+	private static Map<String, Object> producerProperties(KafkaTemplate<String, Object> kafkaTemplate) {
+		Map<String, Object> properties = new HashMap<>(kafkaTemplate.getProducerFactory().getConfigurationProperties());
+		properties.put("bootstrap.servers", resolveBootstrapServers(kafkaTemplate));
+		return properties;
 	}
 
 	private static String resolveBootstrapServers(KafkaTemplate<String, Object> kafkaTemplate) {
