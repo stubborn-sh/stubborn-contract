@@ -16,6 +16,8 @@
 
 package sh.stubborn.contract.verifier.util;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -83,6 +85,35 @@ public final class BodyExtractor {
 	}
 
 	public static @Nullable Object extractClientValueFromBody(@Nullable Object bodyValue) {
+		return extractClientValueFromBody(bodyValue, MapConverter.JSON_PARSING_FUNCTION);
+	}
+
+	/**
+	 * Extracts the client side value of a structured body, such as the body of an Avro
+	 * message, whose string values are data and never JSON to parse. Only a body that is
+	 * itself JSON text is parsed. A string value inside it stays a string, even when it
+	 * looks like JSON (for example {@code "{}"}).
+	 * @param bodyValue the body to extract the value from
+	 * @return the client side value of the body
+	 */
+	public static @Nullable Object extractClientValueFromStructuredBody(@Nullable Object bodyValue) {
+		Object value = extractClientValueFromBody(bodyValue, MapConverter.IDENTITY);
+		if (value instanceof String text) {
+			try {
+				Object parsed = MapConverter.JSON_PARSING_FUNCTION.apply(text);
+				if (parsed instanceof Map || parsed instanceof List) {
+					return parsed;
+				}
+			}
+			catch (IllegalArgumentException ex) {
+				return value;
+			}
+		}
+		return value;
+	}
+
+	private static @Nullable Object extractClientValueFromBody(@Nullable Object bodyValue,
+			Function<String, Object> parsingFunction) {
 		if (bodyValue == null) {
 			return null;
 		}
@@ -91,10 +122,11 @@ public final class BodyExtractor {
 			return ContentUtils.extractValue((DynamicString) bodyValue, clientSide);
 		}
 		else if (bodyValue instanceof DslProperty) {
-			return extractClientValueFromBody(((DslProperty<?>) bodyValue).getClientValue());
+			return extractClientValueFromBody(((DslProperty<?>) bodyValue).getClientValue(), parsingFunction);
 		}
 		else if (bodyValue instanceof FromFileProperty && ((FromFileProperty) bodyValue).isString()) {
-			return MapConverter.transformValues(((FromFileProperty) bodyValue).asString(), Function.identity());
+			return MapConverter.transformValues(((FromFileProperty) bodyValue).asString(), Function.identity(),
+					parsingFunction);
 		}
 		else {
 			Function<Object, @Nullable Object> clientSide = (it) -> {
@@ -104,7 +136,7 @@ public final class BodyExtractor {
 				}
 				return prop;
 			};
-			return MapConverter.transformValues(bodyValue, clientSide);
+			return MapConverter.transformValues(bodyValue, clientSide, parsingFunction);
 		}
 	}
 

@@ -292,7 +292,7 @@ class StubRunnerExecutor implements StubFinder {
 			if (body != null) {
 				Object clientValue = body.getClientValue();
 				if (clientValue != null) {
-					payload = BodyExtractor.extractClientValueFromBody(clientValue);
+					payload = BodyExtractor.extractClientValueFromStructuredBody(clientValue);
 				}
 			}
 		}

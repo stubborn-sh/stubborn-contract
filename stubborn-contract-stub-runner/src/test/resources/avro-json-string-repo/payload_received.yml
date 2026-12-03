@@ -1,0 +1,29 @@
+label: payload_received
+input:
+  triggeredBy: publishPayloadReceived()
+outputMessage:
+  sentTo: payload.received
+  headers:
+    kafka_messageKey: PAYLOAD-1
+  body:
+    identifier: "PAYLOAD-1"
+    clientPayload: "{\"a\":1}"
+    emptyPayload: "{}"
+    listPayload: '["x"]'
+    attributes:
+      nested: "{\"b\":2}"
+metadata:
+  kafka:
+    avro:
+      schema: >
+        {
+          "type": "record",
+          "name": "PayloadReceived",
+          "fields": [
+            {"name": "identifier", "type": "string"},
+            {"name": "clientPayload", "type": "string"},
+            {"name": "emptyPayload", "type": ["null", "string"], "default": null},
+            {"name": "listPayload", "type": "string"},
+            {"name": "attributes", "type": {"type": "map", "values": "string"}}
+          ]
+        }
