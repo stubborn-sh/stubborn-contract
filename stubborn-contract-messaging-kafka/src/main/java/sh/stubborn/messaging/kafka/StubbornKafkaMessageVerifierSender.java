@@ -28,7 +28,9 @@ import java.util.regex.Pattern;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -66,7 +68,18 @@ import sh.stubborn.contract.verifier.messaging.kafka.KafkaMetadata;
  * The record key and tombstones come from the contract's {@code kafka.outputMessage}
  * metadata, not from the message itself: {@code key} sets the record key (it must match
  * {@code keyMatcher}, if one is set), and {@code tombstone: true} publishes a
- * {@code null} value.
+ * {@code null} value. Without a {@code key} in the metadata, the
+ * {@value #MESSAGE_KEY_HEADER} header of the message (the Spring Kafka convention) is the
+ * record key.
+ *
+ * <p>
+ * A contract that declares an Avro schema ({@code metadata.kafka.avro.schema}) is sent as
+ * the Avro record of that schema, built from the body by
+ * {@link sh.stubborn.contract.verifier.messaging.avro.AvroRecords} and serialized by an
+ * Avro value serializer: the one given to the constructor, or else Confluent's
+ * {@code KafkaAvroSerializer} configured from the producer properties (which must then
+ * hold {@code schema.registry.url}). A consumer reading with a schema-registry Avro
+ * deserializer then reads it the way it reads the provider's records.
  *
  * @author Marcin Grzejszczak
  * @since 1.0.0
@@ -75,9 +88,21 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 
 	private static final Logger log = LoggerFactory.getLogger(StubbornKafkaMessageVerifierSender.class);
 
+	/**
+	 * The message header whose value is the record key when the contract's metadata sets
+	 * no {@code key}; the name of Spring Kafka's {@code KafkaHeaders.KEY}.
+	 */
+	public static final String MESSAGE_KEY_HEADER = "kafka_messageKey";
+
 	private final Duration sendTimeout;
 
 	private final Producer<String, byte[]> producer;
+
+	private final Map<String, Object> producerProperties;
+
+	private final @Nullable Serializer<Object> avroValueSerializer;
+
+	private @Nullable AvroValueSerializer avroValues;
 
 	/**
 	 * Creates a sender against the given Kafka broker with a default send timeout of five
@@ -95,9 +120,32 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 	 * @param sendTimeout the timeout awaited for the send acknowledgement
 	 */
 	public StubbornKafkaMessageVerifierSender(String bootstrapServers, Duration sendTimeout) {
+		this(Map.of("bootstrap.servers", bootstrapServers), sendTimeout, null);
+	}
+
+	/**
+	 * Creates a sender with the given producer properties, which hold at least
+	 * {@code bootstrap.servers}. They also configure the Avro value serializer of the
+	 * contracts that declare an Avro schema, such as {@code schema.registry.url}.
+	 * Serializer classes in them are ignored: keys are strings and values bytes.
+	 * @param producerProperties the Kafka producer properties
+	 * @param sendTimeout the timeout awaited for the send acknowledgement
+	 * @param avroValueSerializer the serializer of the Avro record of a contract that
+	 * declares an Avro schema, or {@code null} for Confluent's
+	 * {@code KafkaAvroSerializer} configured from the producer properties
+	 */
+	public StubbornKafkaMessageVerifierSender(Map<String, Object> producerProperties, Duration sendTimeout,
+			@Nullable Serializer<Object> avroValueSerializer) {
+		this(new KafkaProducer<>(producerProperties(producerProperties), new StringSerializer(),
+				new ByteArraySerializer()), producerProperties, sendTimeout, avroValueSerializer);
+	}
+
+	StubbornKafkaMessageVerifierSender(Producer<String, byte[]> producer, Map<String, Object> producerProperties,
+			Duration sendTimeout, @Nullable Serializer<Object> avroValueSerializer) {
+		this.producer = producer;
+		this.producerProperties = Map.copyOf(producerProperties);
 		this.sendTimeout = sendTimeout;
-		this.producer = new KafkaProducer<>(producerProperties(bootstrapServers), new StringSerializer(),
-				new ByteArraySerializer());
+		this.avroValueSerializer = avroValueSerializer;
 	}
 
 	@Override
@@ -114,28 +162,43 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 	private void sendRecord(@Nullable Object payload, @Nullable Map<String, Object> headers, String destination,
 			@Nullable YamlContract contract) {
 		KafkaMetadata.MessageKafkaMetadata metadata = outputMessageMetadata(contract);
-		String recordKey = metadata.getKey();
-		if (recordKey == null && metadata.getKeyMatcher() != null) {
-			log.warn("The contract sets a Kafka keyMatcher but no key, so the record to '{}' is sent without a key. "
-					+ "Set kafka.outputMessage.key to the key the stub should publish.", destination);
-		}
-		// A tombstone carries no value, whatever the stub runner passed for the absent
-		// body (it passes the JSON text "null").
-		byte[] value = (payload != null && !metadata.isTombstone()) ? MessagePayloads.toByteArray(payload) : null;
 		Map<String, Object> outHeaders = new LinkedHashMap<>();
 		if (headers != null) {
 			outHeaders.putAll(headers);
 		}
+		String recordKey = metadata.getKey();
+		Object keyHeader = outHeaders.remove(MESSAGE_KEY_HEADER);
+		if (recordKey == null && keyHeader != null) {
+			recordKey = keyHeader.toString();
+		}
+		if (recordKey == null && metadata.getKeyMatcher() != null) {
+			log.warn("The contract sets a Kafka keyMatcher but no key, so the record to '{}' is sent without a key. "
+					+ "Set kafka.outputMessage.key to the key the stub should publish.", destination);
+		}
+		// An Avro contract's body is a map (or its JSON text) to turn into the record; a
+		// byte[] body (bodyFromFileAsBytes) is already encoded and goes out verbatim.
+		YamlContract avroContract = (contract != null && declaresAvroSchema(contract) && !(payload instanceof byte[]))
+				? contract : null;
+		boolean avro = avroContract != null;
 		// Stamp the payload's form (text vs binary) so the receiver reconstructs it as
-		// the
-		// same type; a contract-provided contentType is never overridden.
-		outHeaders.putIfAbsent(MessagePayloads.CONTENT_TYPE_HEADER, MessagePayloads.defaultContentType(payload));
-		ProducerRecord<String, byte[]> record = new ProducerRecord<>(destination, recordKey, value);
+		// the same type; a contract-provided contentType is never overridden.
+		outHeaders.putIfAbsent(MessagePayloads.CONTENT_TYPE_HEADER,
+				avro ? MessagePayloads.BINARY_CONTENT_TYPE : MessagePayloads.defaultContentType(payload));
+		RecordHeaders recordHeaders = new RecordHeaders();
 		outHeaders.forEach((key, headerValue) -> {
 			if (headerValue != null) {
-				record.headers().add(key, headerValue.toString().getBytes(StandardCharsets.UTF_8));
+				recordHeaders.add(key, headerValue.toString().getBytes(StandardCharsets.UTF_8));
 			}
 		});
+		// A tombstone carries no value, whatever the stub runner passed for the absent
+		// body (it passes the JSON text "null").
+		byte[] value = null;
+		if (payload != null && !metadata.isTombstone()) {
+			value = (avroContract != null) ? avroValues().serialize(destination, recordHeaders, payload, avroContract)
+					: MessagePayloads.toByteArray(payload);
+		}
+		ProducerRecord<String, byte[]> record = new ProducerRecord<>(destination, null, recordKey, value,
+				recordHeaders);
 		log.info("Sending message to Kafka topic '{}' with key '{}' ({})", destination, recordKey,
 				(value != null) ? value.length + " byte value" : "null value");
 		try {
@@ -173,9 +236,38 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 		return metadata;
 	}
 
-	private static Properties producerProperties(String bootstrapServers) {
+	private AvroValueSerializer avroValues() {
+		AvroValueSerializer current = this.avroValues;
+		if (current == null) {
+			current = new AvroValueSerializer(this.producerProperties, this.avroValueSerializer);
+			this.avroValues = current;
+		}
+		return current;
+	}
+
+	/**
+	 * Whether the contract declares an Avro schema in {@code metadata.kafka.avro}. Read
+	 * from the raw metadata, so a contract without one never loads Avro classes.
+	 * @param contract the contract
+	 * @return {@code true} if the contract's body is sent as an Avro record
+	 */
+	static boolean declaresAvroSchema(YamlContract contract) {
+		if (contract.metadata == null
+				|| !(contract.metadata.get(KafkaMetadata.METADATA_KEY) instanceof Map<?, ?> kafka)) {
+			return false;
+		}
+		return kafka.get("avro") instanceof Map<?, ?> avro && avro.get("schema") != null;
+	}
+
+	private static Properties producerProperties(Map<String, Object> properties) {
 		Properties props = new Properties();
-		props.put("bootstrap.servers", bootstrapServers);
+		properties.forEach((name, value) -> {
+			if (value != null) {
+				props.put(name, value);
+			}
+		});
+		props.remove("key.serializer");
+		props.remove("value.serializer");
 		props.put("acks", "all");
 		return props;
 	}
@@ -183,6 +275,10 @@ public final class StubbornKafkaMessageVerifierSender implements MessageVerifier
 	@Override
 	public void close() {
 		this.producer.close();
+		AvroValueSerializer current = this.avroValues;
+		if (current != null) {
+			current.close();
+		}
 	}
 
 }

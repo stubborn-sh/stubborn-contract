@@ -218,12 +218,15 @@ class StubbornKafkaMessagingMutationTests {
 
 	@Test
 	void producerPropertiesRequireAllAcks() throws Exception {
-		Method m = StubbornKafkaMessageVerifierSender.class.getDeclaredMethod("producerProperties", String.class);
+		Method m = StubbornKafkaMessageVerifierSender.class.getDeclaredMethod("producerProperties", Map.class);
 		m.setAccessible(true);
-		Properties props = (Properties) m.invoke(null, "broker:9092");
+		Properties props = (Properties) m.invoke(null, Map.of("bootstrap.servers", "broker:9092", "acks", "1",
+				"value.serializer", "com.example.AvroSerializer", "schema.registry.url", "mock://registry"));
 		assertThat(props).isNotNull();
 		assertThat(props.getProperty("bootstrap.servers")).isEqualTo("broker:9092");
 		assertThat(props.getProperty("acks")).isEqualTo("all");
+		assertThat(props.getProperty("schema.registry.url")).isEqualTo("mock://registry");
+		assertThat(props).doesNotContainKey("value.serializer");
 	}
 
 	private static YamlContract contractWithKafkaOutput(Map<String, Object> outputMessage) {

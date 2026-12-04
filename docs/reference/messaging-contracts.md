@@ -186,6 +186,37 @@ metadata:
 Set either `schema` or `schemaFromFile`, not both; a contract with both fails to parse, and so
 does one whose `schemaFromFile` points to a missing file.
 
+#### How a triggered stub sends an Avro message
+
+The stub runner builds the Avro record of the schema from the contract body and publishes it
+with the record key, so a consumer with a schema-registry Avro deserializer (a
+`@KafkaListener`, a Kafka Streams topology, a view synchronizer) reads it the way it reads the
+provider's records:
+
+- The Kafka sender (`stubborn-contract-messaging-kafka`) serializes the record with the
+  `KafkaAvroSerializer` of `io.confluent:kafka-avro-serializer`, configured from the
+  application's producer properties. Set `spring.kafka.properties.schema.registry.url` (a
+  `mock://` URL works in tests) and put `kafka-avro-serializer` on the test classpath. The
+  serializer registers the contract's schema and writes with it, as the provider does. To
+  serialize another way, give `StubbornKafkaMessageVerifierSender` your own Avro value
+  serializer.
+- The record key is `metadata.kafka.outputMessage.key`, or else the `kafka_messageKey`
+  header of the output message (the Spring Kafka convention). The other headers are sent as
+  record headers.
+
+The schema, not the look of a value, decides its type:
+
+| Avro type | Contract body value |
+|---|---|
+| `string`, `["null", "string"]` | Any YAML string, sent as it is, even when it looks like JSON (`"{}"`, `'{"a":1}'`) |
+| `bytes`, `fixed` | **Base64 text**, since YAML cannot hold raw bytes (`content: aGVsbG8=`). A `byte[]` body built in code is sent as it is |
+| `bytes` / `fixed` with the `decimal` logical type | A number (`amount: 12.50`) |
+| `int` with `date`, `long` with `timestamp-millis` / `timestamp-micros` | An ISO date or timestamp (`2026-01-02`, `2026-01-02T03:04:05Z`) or the number |
+| `enum` | The symbol |
+| A field missing from the body | Its schema default, or `null` when it is nullable |
+
+A body from `bodyFromFileAsBytes` is taken as an already encoded record and sent byte for byte.
+
 ## Spring Cloud Stream
 
 With Spring Cloud Stream, the `sentTo` value maps to a **binding name** (not a topic name):

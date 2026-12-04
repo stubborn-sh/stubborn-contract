@@ -187,6 +187,29 @@ class StubRunnerExecutorMutationTests {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
+	void shouldKeepJsonLookingStringsOfAnAvroContractBodyAsStrings() {
+		CapturingVerifier verifier = new CapturingVerifier();
+		StubRunnerExecutor executor = new StubRunnerExecutor(this.portScanner, verifier, List.of());
+		try {
+			executor.runStubs(this.options, repository("src/test/resources/avro-json-string-repo"),
+					new StubConfiguration("avro", "avro", "1.0.0", ""));
+			assertThat(executor.trigger("payload_received")).isTrue();
+
+			assertThat(verifier.payload).isInstanceOf(Map.class);
+			Map<String, Object> body = (Map<String, Object>) verifier.payload;
+			assertThat(body).containsEntry("identifier", "PAYLOAD-1")
+				.containsEntry("clientPayload", "{\"a\":1}")
+				.containsEntry("emptyPayload", "{}")
+				.containsEntry("listPayload", "[\"x\"]");
+			assertThat((Map<String, Object>) body.get("attributes")).containsEntry("nested", "{\"b\":2}");
+		}
+		finally {
+			executor.shutdown();
+		}
+	}
+
+	@Test
 	void shouldSendNonAvroContractBodyAsJsonString() {
 		CapturingVerifier verifier = new CapturingVerifier();
 		StubRunnerExecutor executor = new StubRunnerExecutor(this.portScanner, verifier, List.of());
