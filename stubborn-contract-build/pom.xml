@@ -966,6 +966,12 @@ ${stubborn.groovy.transform.imports}
 							<publishingServerId>central</publishingServerId>
 							<deploymentName>${project.artifactId}-${project.version}</deploymentName>
 							<autoPublish>${central.autoPublish}</autoPublish>
+							<!--
+							  Only the checksums Maven Central requires (MD5, SHA-1). SHA-256 and
+							  SHA-512 are optional and doubled the checksum files in every release,
+							  against the organization's monthly file limit.
+							-->
+							<checksums>required</checksums>
 						</configuration>
 					</plugin>
 				</plugins>
@@ -978,11 +984,15 @@ ${stubborn.groovy.transform.imports}
 			<build>
 				<plugins>
 					<!--
-					  CycloneDX SBOM: attach a Software Bill of Materials to every published
-					  artifact. makeBom runs at 'package' (before the GPG 'sign' at 'verify'),
-					  so the SBOM (…-cyclonedx.json) is attached, signed, and deployed to Maven
-					  Central alongside the JAR. Only active for release/publish builds so normal
-					  PR/dev builds are unaffected.
+					  CycloneDX SBOM: one aggregate Software Bill of Materials for the whole
+					  release, covering every deployed module. makeAggregateBom runs at
+					  'package' (before the GPG 'sign' at 'verify'); with outputReactorProjects
+					  off only the execution root (stubborn-contract-parent) writes and attaches
+					  it, so the SBOM (stubborn-contract-parent-…-cyclonedx.json) is signed and
+					  deployed once instead of once per module. A per-module SBOM added ~280
+					  files (SBOM + signature + checksums) to every release, against the Maven
+					  Central organization's monthly file limit. Only active for release/publish
+					  builds so normal PR/dev builds are unaffected.
 					-->
 					<plugin>
 						<groupId>org.cyclonedx</groupId>
@@ -993,11 +1003,12 @@ ${stubborn.groovy.transform.imports}
 								<id>make-sbom</id>
 								<phase>package</phase>
 								<goals>
-									<goal>makeBom</goal>
+									<goal>makeAggregateBom</goal>
 								</goals>
 							</execution>
 						</executions>
 						<configuration>
+							<outputReactorProjects>false</outputReactorProjects>
 							<projectType>library</projectType>
 							<outputFormat>json</outputFormat>
 							<skipNotDeployed>true</skipNotDeployed>
