@@ -86,7 +86,11 @@ class YamlContractConverterTests {
 	private static boolean assertQueryParam(QueryParameters queryParameters, String queryParamName, Object serverValue,
 			MatchingStrategy.Type clientType, Object clientValue) {
 		if (clientType == MatchingStrategy.Type.ABSENT) {
-			return queryParameters.getParameters().stream().noneMatch((p) -> p.getName().equals(queryParamName));
+			return queryParameters.getParameters()
+				.stream()
+				.anyMatch((p) -> p.getName().equals(queryParamName) && p.getServerValue() == null
+						&& p.getClientValue() instanceof MatchingStrategy
+						&& ((MatchingStrategy) p.getClientValue()).getType() == MatchingStrategy.Type.ABSENT);
 		}
 		return queryParameters.getParameters()
 			.stream()
@@ -305,7 +309,7 @@ class YamlContractConverterTests {
 		Url url = "url".equals(urlPropertyName) ? contract.getRequest().getUrl() : contract.getRequest().getUrlPath();
 		assertThat(((Pattern) url.getClientValue()).pattern()).isEqualTo("/get/[0-9]");
 		assertThat(url.getServerValue()).isEqualTo("/get/1");
-		assertThat(url.getQueryParameters().getParameters()).hasSize(8);
+		assertThat(url.getQueryParameters().getParameters()).hasSize(9);
 		QueryParameters queryParameters = url.getQueryParameters();
 		assertThat(assertQueryParam(queryParameters, "limit", 10, MatchingStrategy.Type.EQUAL_TO, 20)).isTrue();
 		assertThat(assertQueryParam(queryParameters, "offset", 20, MatchingStrategy.Type.CONTAINS, 20)).isTrue();

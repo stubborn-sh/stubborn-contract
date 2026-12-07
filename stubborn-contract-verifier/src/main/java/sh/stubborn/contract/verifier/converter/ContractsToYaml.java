@@ -344,7 +344,15 @@ class ContractsToYaml {
 		yamlContractRequest.queryParameters = requestUrl.getQueryParameters()
 			.getParameters()
 			.stream()
+			.filter((parameter) -> !isAbsentQueryParameter(parameter))
 			.collect(Collectors.toMap(QueryParameter::getName, MapConverter::getTestSideValuesForNonBody));
+	}
+
+	private static boolean isAbsentQueryParameter(QueryParameter parameter) {
+		return (parameter.getClientValue() instanceof MatchingStrategy
+				&& ((MatchingStrategy) parameter.getClientValue()).getType() == MatchingStrategy.Type.ABSENT)
+				|| (parameter.getServerValue() instanceof MatchingStrategy
+						&& ((MatchingStrategy) parameter.getServerValue()).getType() == MatchingStrategy.Type.ABSENT);
 	}
 
 	private void mapRequestMatchers(YamlContract.Request yamlContractRequest) {
