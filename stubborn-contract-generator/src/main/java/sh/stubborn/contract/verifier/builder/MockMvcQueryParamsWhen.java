@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import sh.stubborn.contract.spec.internal.ExecutionProperty;
 import sh.stubborn.contract.spec.internal.MatchingStrategy;
 import sh.stubborn.contract.spec.internal.QueryParameter;
@@ -93,9 +94,14 @@ class MockMvcQueryParamsWhen implements When, MockMvcAcceptor, QueryParamsResolv
 	 * @param o the query parameter (or its resolved server value)
 	 * @return {@code true} if the parameter should be emitted
 	 */
-	static boolean allowedQueryParameter(Object o) {
+	static boolean allowedQueryParameter(@Nullable Object o) {
 		if (o instanceof QueryParameter) {
-			return allowedQueryParameter(Objects.requireNonNull(((QueryParameter) o).getServerValue()));
+			QueryParameter parameter = (QueryParameter) o;
+			if (!allowedQueryParameter(parameter.getClientValue())) {
+				return false;
+			}
+			Object serverValue = parameter.getServerValue();
+			return serverValue != null && allowedQueryParameter(serverValue);
 		}
 		else if (o instanceof MatchingStrategy) {
 			return !MatchingStrategy.Type.ABSENT.equals(((MatchingStrategy) o).getType());

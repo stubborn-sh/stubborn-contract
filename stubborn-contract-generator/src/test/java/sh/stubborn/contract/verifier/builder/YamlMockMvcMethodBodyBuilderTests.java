@@ -36,6 +36,7 @@ import sh.stubborn.contract.verifier.config.ContractVerifierConfigProperties;
 import sh.stubborn.contract.verifier.config.TestFramework;
 import sh.stubborn.contract.verifier.config.TestMode;
 import sh.stubborn.contract.verifier.converter.YamlContractConverter;
+import sh.stubborn.contract.verifier.dsl.wiremock.WireMockStubStrategy;
 import sh.stubborn.contract.verifier.dsl.wiremock.WireMockStubVerifier;
 import sh.stubborn.contract.verifier.file.ContractMetadata;
 import sh.stubborn.contract.verifier.util.SyntaxChecker;
@@ -1808,6 +1809,70 @@ class YamlMockMvcMethodBodyBuilderTests implements WireMockStubVerifier {
 		String test = singleTestGenerator(contractDsl);
 		SyntaxChecker.tryToCompile(methodBuilderName, test);
 		assertThat(test).contains(requestContains).contains(responseContains);
+	}
+
+	@ParameterizedTest(name = "should handle absent query parameter matcher without queryParameters entry [{0}]")
+	@MethodSource("spockMockmvcWebclientCustom")
+	void shouldHandleAbsentQueryParameterMatcherOnly(String methodBuilderName, TestFramework framework, TestMode mode) {
+		String contract = """
+				---
+				request:
+				  method: "GET"
+				  urlPath: "/orders/42/items"
+				  matchers:
+				    queryParameters:
+				      - key: status
+				        type: absent
+				response:
+				  status: 200
+				  body:
+				    - "item-1"
+				""";
+		Contract contractDsl = fromYaml(contract);
+		applyMethodBuilder(framework, mode);
+		String test = singleTestGenerator(contractDsl);
+		assertThat(test).doesNotContain("queryParam(\"status\"").doesNotContain("queryParam('status'");
+		String stubMapping = new WireMockStubStrategy("Test", new ContractMetadata(null, false, 0, null, contractDsl),
+				contractDsl)
+			.toWireMockClientStub()
+			.toString();
+		assertThat(stubMapping).contains("\"status\"").contains("\"absent\" : true");
+		stubMappingIsValidWireMockStub(contractDsl);
+		SyntaxChecker.tryToCompile(methodBuilderName, test);
+	}
+
+	@ParameterizedTest(
+			name = "should handle absent query parameter matcher with explicit null queryParameters entry [{0}]")
+	@MethodSource("spockMockmvcWebclientCustom")
+	void shouldHandleAbsentQueryParameterMatcherWithNullValue(String methodBuilderName, TestFramework framework,
+			TestMode mode) {
+		String contract = """
+				---
+				request:
+				  method: "GET"
+				  urlPath: "/orders/42/items"
+				  queryParameters:
+				    status: null
+				  matchers:
+				    queryParameters:
+				      - key: status
+				        type: absent
+				response:
+				  status: 200
+				  body:
+				    - "item-1"
+				""";
+		Contract contractDsl = fromYaml(contract);
+		applyMethodBuilder(framework, mode);
+		String test = singleTestGenerator(contractDsl);
+		assertThat(test).doesNotContain("queryParam(\"status\"").doesNotContain("queryParam('status'");
+		String stubMapping = new WireMockStubStrategy("Test", new ContractMetadata(null, false, 0, null, contractDsl),
+				contractDsl)
+			.toWireMockClientStub()
+			.toString();
+		assertThat(stubMapping).contains("\"status\"").contains("\"absent\" : true");
+		stubMappingIsValidWireMockStub(contractDsl);
+		SyntaxChecker.tryToCompile(methodBuilderName, test);
 	}
 
 }
