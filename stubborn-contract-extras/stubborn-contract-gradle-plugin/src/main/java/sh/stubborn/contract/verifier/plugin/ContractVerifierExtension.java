@@ -28,6 +28,7 @@ import java.util.Map;
 import javax.inject.Inject;
 
 import org.gradle.api.Action;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.ProjectLayout;
 import org.gradle.api.model.ObjectFactory;
@@ -221,6 +222,8 @@ public class ContractVerifierExtension implements Serializable {
 	 */
 	private final Property<String> sourceSet;
 
+	private final ContractsFromJar contractsFromJar;
+
 	@Inject
 	public ContractVerifierExtension(ProjectLayout layout, ObjectFactory objects) {
 		this.testFramework = objects.property(TestFramework.class).convention(TestFramework.JUNIT5);
@@ -259,6 +262,7 @@ public class ContractVerifierExtension implements Serializable {
 		this.convertToYaml = objects.property(Boolean.class).convention(false);
 		this.contractsProperties = objects.mapProperty(String.class, String.class).convention(new HashMap<>());
 		this.sourceSet = objects.property(String.class);
+		this.contractsFromJar = objects.newInstance(ContractsFromJar.class, layout);
 	}
 
 	public Property<TestFramework> getTestFramework() {
@@ -762,6 +766,97 @@ public class ContractVerifierExtension implements Serializable {
 		public String toString() {
 			return "PublishStubsToScm{" + "contractDependency=" + contractDependency + ", contractRepository="
 					+ contractRepository + '}';
+		}
+
+	}
+
+	public ContractsFromJar getContractsFromJar() {
+		return this.contractsFromJar;
+	}
+
+	public void contractsFromJar(Action<? super ContractsFromJar> action) {
+		action.execute(this.contractsFromJar);
+		this.contractsFromJar.notifyConfigured();
+	}
+
+	void setOnContractsFromJarConfigured(Runnable callback) {
+		this.contractsFromJar.setOnConfigured(callback);
+	}
+
+	/**
+	 * Configures unpacking contracts directly from JAR/ZIP archives resolved by Gradle
+	 * (such as the built-in {@code contractStubs} configuration), avoiding Aether
+	 * downloads and custom unpack tasks.
+	 *
+	 * @since 0.2.5
+	 */
+	public static class ContractsFromJar implements Serializable {
+
+		private final ConfigurableFileCollection archives;
+
+		private final ListProperty<String> includes;
+
+		private final ListProperty<String> excludes;
+
+		private final Property<String> stripPathPrefix;
+
+		private final DirectoryProperty outputDir;
+
+		private transient Runnable onConfigured;
+
+		@Inject
+		public ContractsFromJar(ProjectLayout layout, ObjectFactory objects) {
+			this.archives = objects.fileCollection();
+			this.includes = objects.listProperty(String.class).convention(List.of("META-INF/*/*/*/contracts/**"));
+			this.excludes = objects.listProperty(String.class).convention(new ArrayList<>());
+			this.stripPathPrefix = objects.property(String.class).convention("/contracts/");
+			this.outputDir = objects.directoryProperty()
+				.convention(layout.getBuildDirectory().dir("unpacked-contracts"));
+		}
+
+		void setOnConfigured(Runnable onConfigured) {
+			this.onConfigured = onConfigured;
+		}
+
+		void notifyConfigured() {
+			if (this.onConfigured != null) {
+				this.onConfigured.run();
+			}
+		}
+
+		public ConfigurableFileCollection getArchives() {
+			return this.archives;
+		}
+
+		public ListProperty<String> getIncludes() {
+			return this.includes;
+		}
+
+		public void include(String... patterns) {
+			this.includes.addAll(Arrays.asList(patterns));
+			notifyConfigured();
+		}
+
+		public ListProperty<String> getExcludes() {
+			return this.excludes;
+		}
+
+		public void exclude(String... patterns) {
+			this.excludes.addAll(Arrays.asList(patterns));
+			notifyConfigured();
+		}
+
+		public Property<String> getStripPathPrefix() {
+			return this.stripPathPrefix;
+		}
+
+		public void setStripPathPrefix(String stripPathPrefix) {
+			this.stripPathPrefix.set(stripPathPrefix);
+			notifyConfigured();
+		}
+
+		public DirectoryProperty getOutputDir() {
+			return this.outputDir;
 		}
 
 	}
