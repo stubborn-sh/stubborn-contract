@@ -29,7 +29,8 @@ ${doc('Request.')}	public Request request;
 
 	public static class Request {
 
-${doc('Method.')}		public String method;
+${doc('Method.')}		@FileKey
+		public String method;
 
 	}
 
@@ -136,6 +137,7 @@ test('generates the YAML, test framework and metadata tables', () => withFixture
 	const { outputs, errors } = generate(root);
 	assert.deepEqual(errors, []);
 	assert.deepEqual(rows(outputs['yaml-top-level.md']), ['| `name` | The name. |', '| `request` | Request. |']);
+	// an annotation between the Javadoc and the field (Request.method is a @FileKey) keeps the description
 	assert.deepEqual(rows(outputs['yaml-request.md']), ['| `method` | Method. |']);
 	assert.deepEqual(rows(outputs['yaml-response.md']), ['| `status` | Status. |']);
 	assert.deepEqual(rows(outputs['yaml-input.md']), ['| `triggeredBy` | Triggered by. |']);

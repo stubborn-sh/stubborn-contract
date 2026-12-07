@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 import sh.stubborn.contract.spec.Contract;
+import sh.stubborn.contract.spec.FileKey;
 import sh.stubborn.contract.spec.internal.RegexPatterns;
 
 /**
@@ -139,9 +140,11 @@ public class YamlContract {
 		public @Nullable Object body;
 
 		/** Read the request body from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFile;
 
 		/** Read the request body as raw bytes from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFileAsBytes;
 
 		/**
@@ -242,6 +245,7 @@ public class YamlContract {
 
 		public @Nullable String fileContentAsBytes;
 
+		@FileKey
 		public @Nullable String fileContentFromFileAsBytes;
 
 		public @Nullable String contentType;
@@ -942,9 +946,11 @@ public class YamlContract {
 		public @Nullable Object body;
 
 		/** Read the body from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFile;
 
 		/** Read the body as raw bytes from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFileAsBytes;
 
 		/** Per-element matchers asserted in the generated consumer test. */
@@ -1087,9 +1093,11 @@ public class YamlContract {
 		public @Nullable Object body;
 
 		/** Read the payload from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFile;
 
 		/** Read the payload as raw bytes from this classpath file. */
+		@FileKey
 		public @Nullable String bodyFromFileAsBytes;
 
 		/** Name of a method called after the message is sent (for assertions). */

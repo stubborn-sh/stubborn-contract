@@ -38,10 +38,10 @@ function bodyRange(lines, header) {
 	throw new Error(`unbalanced: ${header}`);
 }
 
-// The Javadoc immediately preceding line `i`, as markdown, or null.
+// The Javadoc immediately preceding line `i` (annotations in between are skipped), as markdown, or null.
 function docBefore(lines, i) {
 	let j = i - 1;
-	while (j >= 0 && lines[j].trim() === '') j--;
+	while (j >= 0 && (lines[j].trim() === '' || lines[j].trim().startsWith('@'))) j--;
 	if (j < 0 || !lines[j].trim().endsWith('*/')) return null;
 	// the comment ending on line j has to be a Javadoc, not a plain block comment
 	let k = j;
