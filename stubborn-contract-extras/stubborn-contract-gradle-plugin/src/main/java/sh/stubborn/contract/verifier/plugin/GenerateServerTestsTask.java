@@ -18,7 +18,10 @@ package sh.stubborn.contract.verifier.plugin;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.List;
 
 import javax.inject.Inject;
@@ -28,6 +31,7 @@ import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.FileSystemOperations;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
@@ -101,12 +105,16 @@ class GenerateServerTestsTask extends DefaultTask {
 
 	final ExecOperations executors;
 
+	private final FileSystemOperations files;
+
 	@Inject
 	public GenerateServerTestsTask(
 			final ObjectFactory objects,
-			final ExecOperations executors
+			final ExecOperations executors,
+			final FileSystemOperations files
 	) {
 		this.executors = executors;
+		this.files = files;
 
 		this.contractsDslDir = objects.directoryProperty();
 		this.nameSuffixForTests = objects.property(String.class);
@@ -133,6 +141,8 @@ class GenerateServerTestsTask extends DefaultTask {
 	void generate() {
 		File generatedTestSources = this.generatedTestSourcesDir.get().getAsFile();
 		File generatedTestResources = this.generatedTestResourcesDir.get().getAsFile();
+		cleanOutputDirectory(generatedTestSources);
+		cleanOutputDirectory(generatedTestResources);
 		getLogger().info("Generated test sources dir [{}]", generatedTestSources);
 		getLogger().info("Generated test resources dir [{}]", generatedTestResources);
 		File contractsDslDir = this.contractsDslDir.get().getAsFile();
@@ -300,6 +310,16 @@ class GenerateServerTestsTask extends DefaultTask {
 		properties.setAssertAvroTypes(assertAvroTypes.get());
 		properties.setFailOnInProgress(failOnInProgress.get());
 		return properties;
+	}
+
+	private void cleanOutputDirectory(File dir) {
+		this.files.delete(spec -> spec.delete(dir));
+		try {
+			Files.createDirectories(dir.toPath());
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException("Failed to recreate output directory [" + dir + "]", e);
+		}
 	}
 
 	// See: https://github.com/gradle/gradle/issues/6072
