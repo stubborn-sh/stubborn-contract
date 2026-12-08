@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 		 xmlns="http://maven.apache.org/POM/4.0.0"
-		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+		 child.project.url.inherit.append.path="false">
 	<modelVersion>4.0.0</modelVersion>
 
 	<!--
@@ -33,7 +34,9 @@
 		</license>
 	</licenses>
 
-	<scm>
+	<!-- Modules live in this one repository: point them at it, not at a made-up sub-path. -->
+	<scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false"
+		 child.scm.url.inherit.append.path="false">
 		<connection>scm:git:https://github.com/stubborn-sh/stubborn-contract.git</connection>
 		<developerConnection>scm:git:git@github.com:stubborn-sh/stubborn-contract.git</developerConnection>
 		<url>https://github.com/stubborn-sh/stubborn-contract</url>

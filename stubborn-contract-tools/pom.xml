@@ -16,8 +16,6 @@
 
 	<name>Stubborn Contract Tools</name>
 	<description>Stubborn Contract Tools</description>
-	<url>https://github.com/spring-cloud/stubborn-contract</url>
-
 	<licenses>
 		<license>
 			<name>Apache License, Version 2.0</name>
@@ -25,15 +23,6 @@
 		</license>
 	</licenses>
 
-	<scm>
-		<connection>scm:git:https://github.com/spring-cloud/stubborn-contract.git
-		</connection>
-		<developerConnection>
-			scm:git:git@github.com:spring-cloud/stubborn-contract.git
-		</developerConnection>
-		<url>https://github.com/spring-cloud/stubborn-contract</url>
-		<tag>HEAD</tag>
-	</scm>
 
 	<developers>
 		<developer>
