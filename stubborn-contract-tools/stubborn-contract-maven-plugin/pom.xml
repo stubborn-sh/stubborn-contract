@@ -20,7 +20,6 @@
 
 	<name>Stubborn Contract Maven Plugin</name>
 	<description>Stubborn Contract Maven Plugin</description>
-	<url>https://github.com/spring-cloud/stubborn-contract</url>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
