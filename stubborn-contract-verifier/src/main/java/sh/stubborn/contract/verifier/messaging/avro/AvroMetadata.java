@@ -17,6 +17,7 @@
 package sh.stubborn.contract.verifier.messaging.avro;
 
 import org.jspecify.annotations.Nullable;
+import sh.stubborn.contract.spec.FileKey;
 
 /**
  * Avro serialization metadata for a Kafka contract message.
@@ -59,6 +60,7 @@ public final class AvroMetadata {
 	 * contents are inlined as {@link #getSchema() schema} when the contract is parsed.
 	 * Mutually exclusive with {@code schema}.
 	 */
+	@FileKey
 	private @Nullable String schemaFromFile;
 
 	/**
