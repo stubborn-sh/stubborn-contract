@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import sh.stubborn.contract.spec.internal.MatchingStrategy;
 import sh.stubborn.contract.spec.internal.QueryParameter;
 import sh.stubborn.contract.spec.internal.Request;
@@ -76,9 +77,10 @@ class CustomModeQueryParamsGiven implements Given, CustomModeAcceptor, QueryPara
 		}
 	}
 
-	private boolean allowedQueryParameter(Object o) {
+	private boolean allowedQueryParameter(@Nullable Object o) {
 		if (o instanceof QueryParameter) {
-			return allowedQueryParameter(Objects.requireNonNull(((QueryParameter) o).getServerValue()));
+			Object serverValue = ((QueryParameter) o).getServerValue();
+			return serverValue != null && allowedQueryParameter(serverValue);
 		}
 		else if (o instanceof MatchingStrategy) {
 			return !MatchingStrategy.Type.ABSENT.equals(((MatchingStrategy) o).getType());

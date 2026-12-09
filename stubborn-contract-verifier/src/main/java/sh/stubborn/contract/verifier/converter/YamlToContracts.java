@@ -258,9 +258,16 @@ class YamlToContracts {
 
 	private void handleQueryParameters(YamlContract yamlContract, Url url) {
 		YamlContract.Request request = yamlContract.request;
-		if (request != null && request.queryParameters != null) {
-			Map<String, Object> queryParams = request.queryParameters;
-			url.queryParameters(((queryParameters) -> queryParams.forEach((key, value) -> {
+		if (request == null) {
+			return;
+		}
+		Map<String, Object> queryParams = (request.queryParameters != null) ? request.queryParameters : Map.of();
+		List<String> absentKeys = absentQueryParameterKeys(request, queryParams);
+		if (request.queryParameters == null && absentKeys.isEmpty()) {
+			return;
+		}
+		url.queryParameters((queryParameters) -> {
+			queryParams.forEach((key, value) -> {
 				if (value instanceof List) {
 					((List<?>) value)
 						.forEach((v) -> queryParameters.parameter(key, queryParamValue(yamlContract, key, v)));
@@ -268,8 +275,22 @@ class YamlToContracts {
 				else {
 					queryParameters.parameter(key, queryParamValue(yamlContract, key, value));
 				}
-			})));
+			});
+			absentKeys.forEach((key) -> queryParameters.parameter(key,
+					new DslProperty<@Nullable Object>(new Request().absent(), null)));
+		});
+	}
+
+	private static List<String> absentQueryParameterKeys(YamlContract.Request request,
+			Map<String, Object> queryParams) {
+		if (request.matchers == null || request.matchers.queryParameters == null) {
+			return List.of();
 		}
+		return request.matchers.queryParameters.stream()
+			.filter((m) -> m.type == YamlContract.MatchingType.absent && m.key != null
+					&& !queryParams.containsKey(m.key))
+			.map((m) -> Objects.requireNonNull(m.key))
+			.toList();
 	}
 
 	private void mapRequestHeaders(YamlContract.Request yamlContractRequest, Request dslContractRequest) {
