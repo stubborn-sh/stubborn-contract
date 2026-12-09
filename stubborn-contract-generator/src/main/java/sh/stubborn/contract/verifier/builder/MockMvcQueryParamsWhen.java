@@ -96,11 +96,7 @@ class MockMvcQueryParamsWhen implements When, MockMvcAcceptor, QueryParamsResolv
 	 */
 	static boolean allowedQueryParameter(@Nullable Object o) {
 		if (o instanceof QueryParameter) {
-			QueryParameter parameter = (QueryParameter) o;
-			if (!allowedQueryParameter(parameter.getClientValue())) {
-				return false;
-			}
-			Object serverValue = parameter.getServerValue();
+			Object serverValue = ((QueryParameter) o).getServerValue();
 			return serverValue != null && allowedQueryParameter(serverValue);
 		}
 		else if (o instanceof MatchingStrategy) {

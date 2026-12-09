@@ -1812,7 +1812,7 @@ class YamlMockMvcMethodBodyBuilderTests implements WireMockStubVerifier {
 	}
 
 	@ParameterizedTest(name = "should handle absent query parameter matcher without queryParameters entry [{0}]")
-	@MethodSource("spockMockmvcWebclientCustom")
+	@MethodSource("emptyListAssertionVariants")
 	void shouldHandleAbsentQueryParameterMatcherOnly(String methodBuilderName, TestFramework framework, TestMode mode) {
 		String contract = """
 				---
@@ -1843,7 +1843,7 @@ class YamlMockMvcMethodBodyBuilderTests implements WireMockStubVerifier {
 
 	@ParameterizedTest(
 			name = "should handle absent query parameter matcher with explicit null queryParameters entry [{0}]")
-	@MethodSource("spockMockmvcWebclientCustom")
+	@MethodSource("emptyListAssertionVariants")
 	void shouldHandleAbsentQueryParameterMatcherWithNullValue(String methodBuilderName, TestFramework framework,
 			TestMode mode) {
 		String contract = """

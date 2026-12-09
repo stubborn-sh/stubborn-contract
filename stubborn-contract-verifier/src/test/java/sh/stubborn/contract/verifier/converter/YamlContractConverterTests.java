@@ -20,6 +20,8 @@ import java.io.File;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -31,15 +33,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import sh.stubborn.contract.spec.Contract;
+import sh.stubborn.contract.spec.internal.DslProperty;
 import sh.stubborn.contract.spec.internal.ExecutionProperty;
 import sh.stubborn.contract.spec.internal.FromFileProperty;
 import sh.stubborn.contract.spec.internal.GroovyContractConverter;
+import sh.stubborn.contract.spec.internal.Input;
 import sh.stubborn.contract.spec.internal.MatchingStrategy;
 import sh.stubborn.contract.spec.internal.MatchingType;
 import sh.stubborn.contract.spec.internal.NamedProperty;
+import sh.stubborn.contract.spec.internal.NotToEscapePattern;
+import sh.stubborn.contract.spec.internal.OutputMessage;
 import sh.stubborn.contract.spec.internal.QueryParameters;
 import sh.stubborn.contract.spec.internal.RegexPatterns;
 import sh.stubborn.contract.spec.internal.RegexProperty;
+import sh.stubborn.contract.spec.internal.Response;
 import sh.stubborn.contract.spec.internal.Url;
 import sh.stubborn.contract.verifier.util.MapConverter;
 
@@ -1165,6 +1172,174 @@ class YamlContractConverterTests {
 
 		assertThatThrownBy(() -> this.converter.convertFrom(contractFile)).isInstanceOf(IllegalStateException.class)
 			.hasStackTraceContaining("DoesNotExist.avsc");
+	}
+
+	@Test
+	void should_handle_absent_query_parameter_matcher_when_query_parameters_map_is_null() throws Exception {
+		YamlContract withAbsent = new YamlContract();
+		withAbsent.request = new YamlContract.Request();
+		withAbsent.request.method = "GET";
+		withAbsent.request.urlPath = "/orders";
+		withAbsent.request.queryParameters = null;
+		withAbsent.request.matchers = new YamlContract.StubMatchers();
+		YamlContract.QueryParameterMatcher absentMatcher = new YamlContract.QueryParameterMatcher();
+		absentMatcher.key = "status";
+		absentMatcher.type = YamlContract.MatchingType.absent;
+		withAbsent.request.matchers.queryParameters.add(absentMatcher);
+		withAbsent.response = new YamlContract.Response();
+		withAbsent.response.status = 200;
+
+		YamlToContracts yamlToContracts = new YamlToContracts();
+		tools.jackson.databind.ObjectMapper jackson3 = new tools.jackson.databind.ObjectMapper();
+		File dummyFile = resourceFile("/yml/contract.yml");
+		Contract convertedWithAbsent = yamlToContracts
+			.processYaml(0, withAbsent, jackson3, getClass().getClassLoader(), dummyFile)
+			.get(0);
+		assertThat(convertedWithAbsent.getRequest().getUrlPath().getQueryParameters().getParameters()).hasSize(1);
+		assertThat(assertQueryParam(convertedWithAbsent.getRequest().getUrlPath().getQueryParameters(), "status", null,
+				MatchingStrategy.Type.ABSENT, null))
+			.isTrue();
+
+		YamlContract withoutAbsent = new YamlContract();
+		withoutAbsent.request = new YamlContract.Request();
+		withoutAbsent.request.method = "GET";
+		withoutAbsent.request.urlPath = "/orders";
+		withoutAbsent.request.queryParameters = null;
+		withoutAbsent.response = new YamlContract.Response();
+		withoutAbsent.response.status = 200;
+
+		Contract convertedWithoutAbsent = yamlToContracts
+			.processYaml(0, withoutAbsent, jackson3, getClass().getClassLoader(), dummyFile)
+			.get(0);
+		assertThat(convertedWithoutAbsent.getRequest().getUrlPath().getQueryParameters()).isNull();
+	}
+
+	@Test
+	void should_convert_edge_case_contracts_to_yaml() throws Exception {
+		ContractsToYaml contractsToYaml = new ContractsToYaml();
+
+		List<YamlContract> nullResult = contractsToYaml.convertTo(Collections.singletonList(null));
+		assertThat(nullResult).hasSize(1);
+		assertThat(nullResult.get(0)).isNotNull();
+
+		File sampleFile = resourceFile("/yml/contract.yml");
+		FromFileProperty byteFile = new FromFileProperty(sampleFile, byte[].class);
+		FromFileProperty stringFile = new FromFileProperty(sampleFile, String.class);
+
+		assertThat(contractsToYaml.resolveFileNameAsBytes(byteFile)).isEqualTo("contract.yml");
+		assertThat(contractsToYaml.resolveFileNameAsBytes("plain")).isNull();
+		assertThat(contractsToYaml.regexType(42)).isEqualTo(YamlContract.RegexType.as_integer);
+
+		Contract fileAndMatcherContract = Contract.make((c) -> {
+			c.request((r) -> {
+				r.method(r.POST());
+				r.urlPath("/files", (u) -> u
+					.queryParameters((qp) -> qp.parameter("id", new DslProperty<>(Pattern.compile("[0-9]+"), "42"))));
+				r.body(byteFile);
+			});
+			c.response((resp) -> {
+				resp.status(200);
+				resp.body(byteFile);
+			});
+		});
+		YamlContract yamlByteFiles = contractsToYaml.convertTo(List.of(fileAndMatcherContract)).get(0);
+		assertThat(yamlByteFiles.request.bodyFromFileAsBytes).isEqualTo("contract.yml");
+		assertThat(yamlByteFiles.request.bodyFromFile).isNull();
+		assertThat(yamlByteFiles.response.bodyFromFileAsBytes).isEqualTo("contract.yml");
+		assertThat(yamlByteFiles.response.bodyFromFile).isNull();
+		assertThat(yamlByteFiles.request.matchers.queryParameters).anySatisfy((m) -> {
+			assertThat(m.key).isEqualTo("id");
+			assertThat(m.type).isEqualTo(YamlContract.MatchingType.matching);
+			assertThat(m.value).isEqualTo("[0-9]+");
+		});
+
+		Contract stringFileResponse = Contract.make((c) -> {
+			c.request((r) -> {
+				r.method(r.GET());
+				r.urlPath("/text");
+			});
+			c.response((resp) -> {
+				resp.status(200);
+				resp.body(stringFile);
+			});
+		});
+		YamlContract yamlStringFile = contractsToYaml.convertTo(List.of(stringFileResponse)).get(0);
+		assertThat(yamlStringFile.response.bodyFromFile).isEqualTo("contract.yml");
+		assertThat(yamlStringFile.response.bodyFromFileAsBytes).isNull();
+
+		Contract patternBodyAndMessageContract = new Contract();
+		Input input = new Input();
+		input.assertThat("verifyInput()");
+		patternBodyAndMessageContract.setInput(input);
+		OutputMessage outputMessage = new OutputMessage();
+		outputMessage.sentTo("topic");
+		outputMessage.headers((h) -> h.header("X-Custom",
+				new DslProperty<>("abc", new NotToEscapePattern(Pattern.compile("abc.*")))));
+		patternBodyAndMessageContract.setOutputMessage(outputMessage);
+		Response patternResponse = new Response();
+		patternResponse.status(200);
+		patternResponse.body(new DslProperty<>("hello", Pattern.compile("hel.*")));
+		patternBodyAndMessageContract.setResponse(patternResponse);
+
+		YamlContract yamlPattern = contractsToYaml.convertTo(List.of(patternBodyAndMessageContract)).get(0);
+		assertThat(yamlPattern.input.assertThat).isEqualTo("verifyInput()");
+		assertThat(yamlPattern.response.matchers.body).anySatisfy((m) -> {
+			assertThat(m.type).isEqualTo(YamlContract.TestMatcherType.by_regex);
+			assertThat(m.value).isEqualTo("hel.*");
+		});
+		assertThat(yamlPattern.outputMessage.matchers.headers).anySatisfy((m) -> {
+			assertThat(m.key).isEqualTo("X-Custom");
+			assertThat(m.regex).isEqualTo("abc.*");
+		});
+	}
+
+	@Test
+	void should_handle_yaml_to_contracts_helper_edge_cases() throws Exception {
+		YamlToContracts yamlToContracts = new YamlToContracts();
+		YamlContract.KeyValueMatcher commandMatcher = new YamlContract.KeyValueMatcher();
+		commandMatcher.command = "compute()";
+		assertThat(yamlToContracts.serverValue("val", commandMatcher)).isInstanceOf(ExecutionProperty.class)
+			.extracting((o) -> ((ExecutionProperty) o).getExecutionCommand())
+			.isEqualTo("compute()");
+		assertThat(yamlToContracts.serverValue(new DslProperty<>("client", "server"), null)).isEqualTo("server");
+		assertThat(yamlToContracts.serverValue("plain", null)).isEqualTo("plain");
+
+		tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
+		List<YamlContract> fromList = yamlToContracts.convert(mapper, List.of(Map.of("name", "first")));
+		assertThat(fromList).hasSize(1);
+		assertThat(fromList.get(0).name).isEqualTo("first");
+
+		YamlContract withXmlHeadersAndBodyMatcher = new YamlContract();
+		withXmlHeadersAndBodyMatcher.request = new YamlContract.Request();
+		withXmlHeadersAndBodyMatcher.request.method = "POST";
+		withXmlHeadersAndBodyMatcher.request.urlPath = "/xml";
+		Map<String, Object> reqHeaders = new LinkedHashMap<>();
+		reqHeaders.put("Content-Type", "application/xml");
+		reqHeaders.put("X-Null", null);
+		withXmlHeadersAndBodyMatcher.request.headers = reqHeaders;
+		withXmlHeadersAndBodyMatcher.request.body = "<root><id>123</id></root>";
+		withXmlHeadersAndBodyMatcher.request.matchers = new YamlContract.StubMatchers();
+		YamlContract.BodyStubMatcher reqBodyMatcher = new YamlContract.BodyStubMatcher();
+		reqBodyMatcher.path = "/root/id/text()";
+		reqBodyMatcher.type = YamlContract.StubMatcherType.by_regex;
+		reqBodyMatcher.value = "[0-9]+";
+		withXmlHeadersAndBodyMatcher.request.matchers.body.add(reqBodyMatcher);
+		withXmlHeadersAndBodyMatcher.response = new YamlContract.Response();
+		withXmlHeadersAndBodyMatcher.response.status = 200;
+		withXmlHeadersAndBodyMatcher.response.headers = null;
+		withXmlHeadersAndBodyMatcher.response.body = "<res><ok>true</ok></res>";
+		withXmlHeadersAndBodyMatcher.response.matchers = new YamlContract.TestMatchers();
+		YamlContract.BodyTestMatcher respBodyMatcher = new YamlContract.BodyTestMatcher();
+		respBodyMatcher.path = "/res/ok/text()";
+		respBodyMatcher.type = YamlContract.TestMatcherType.by_equality;
+		withXmlHeadersAndBodyMatcher.response.matchers.body.add(respBodyMatcher);
+
+		Contract converted = yamlToContracts
+			.processYaml(0, withXmlHeadersAndBodyMatcher, mapper, getClass().getClassLoader(),
+					resourceFile("/yml/contract.yml"))
+			.get(0);
+		assertThat(converted.getRequest().getBodyMatchers().matchers()).hasSize(1);
+		assertThat(converted.getResponse().getBodyMatchers().matchers()).hasSize(1);
 	}
 
 }

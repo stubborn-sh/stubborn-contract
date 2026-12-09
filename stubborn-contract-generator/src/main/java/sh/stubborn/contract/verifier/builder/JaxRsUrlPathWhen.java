@@ -103,9 +103,6 @@ class JaxRsUrlPathWhen implements When, JaxRsAcceptor, QueryParamsResolver {
 	 * @return {@code true} if the query parameter is allowed
 	 */
 	private boolean allowedQueryParameter(QueryParameter param) {
-		if (!allowedQueryParameter(param.getClientValue())) {
-			return false;
-		}
 		Object serverValue = param.getServerValue();
 		return serverValue != null && allowedQueryParameter(serverValue);
 	}
