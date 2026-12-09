@@ -92,6 +92,8 @@ public class StubbornContractGradlePlugin implements Plugin<Project> {
 
 	private static final String CONTRACT_TEST_GENERATOR_RUNTIME_CLASSPATH_CONFIGURATION_NAME = "contractTestGeneratorRuntimeClasspath";
 
+	static final String CONTRACT_STUBS_CONFIGURATION_NAME = "contractStubs";
+
 	private static final String VERIFIER_STUBS_JAR_TASK_NAME = "verifierStubsJar";
 
 	private static final String CONTRACT_TEST_TASK_NAME = "contractTest";
@@ -121,6 +123,8 @@ public class StubbornContractGradlePlugin implements Plugin<Project> {
 		ContractVerifierExtension extension = project.getExtensions().create(EXTENSION_NAME,
 				ContractVerifierExtension.class);
 
+		Configuration contractStubs = registerContractStubsConfiguration();
+		registerUnpackContractStubsTask(extension, contractStubs);
 		TaskProvider<ContractsCopyTask> copyContracts = registerCopyContractsTask(extension);
 		TaskProvider<GenerateClientStubsFromDslTask> generateClientStubs = registerGenerateClientStubsTask(
 				extension, copyContracts);
@@ -386,6 +390,33 @@ public class StubbornContractGradlePlugin implements Plugin<Project> {
 		});
 		// Add verifierStubsJar as a dependency to the assemble task instead of using the archives configuration
 		project.getTasks().named("assemble").configure(task -> task.dependsOn(verifierStubsJar));
+	}
+
+	private Configuration registerContractStubsConfiguration() {
+		return project.getConfigurations().create(CONTRACT_STUBS_CONFIGURATION_NAME, conf -> {
+			conf.setDescription("Archives (for example -stubs jars) carrying contracts to unpack for verification");
+			conf.setCanBeResolved(true);
+			conf.setCanBeConsumed(false);
+			conf.setTransitive(false);
+		});
+	}
+
+	private void registerUnpackContractStubsTask(ContractVerifierExtension extension, Configuration contractStubs) {
+		extension.getContractsFromJar().getArchives().from(contractStubs);
+		TaskProvider<UnpackContractsTask> unpackContracts = project.getTasks().register(UnpackContractsTask.TASK_NAME,
+				UnpackContractsTask.class, task -> {
+					task.setGroup(GROUP_NAME);
+					task.setDescription("Unpacks contracts from configured JAR/ZIP archives");
+					task.getArchives().from(extension.getContractsFromJar().getArchives());
+					task.getIncludes().convention(extension.getContractsFromJar().getIncludes());
+					task.getExcludes().convention(extension.getContractsFromJar().getExcludes());
+					task.getStripPathPrefix().convention(extension.getContractsFromJar().getStripPathPrefix());
+					task.getOutputDir().convention(extension.getContractsFromJar().getOutputDir());
+				});
+		Runnable useUnpackedDirAsConvention = () -> extension.getContractsDslDir()
+			.convention(unpackContracts.flatMap(UnpackContractsTask::getOutputDir));
+		contractStubs.getDependencies().whenObjectAdded(dep -> useUnpackedDirAsConvention.run());
+		extension.setOnContractsFromJarConfigured(useUnpackedDirAsConvention);
 	}
 
 	private TaskProvider<ContractsCopyTask> registerCopyContractsTask(ContractVerifierExtension extension) {
