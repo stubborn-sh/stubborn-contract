@@ -180,6 +180,7 @@ To change the default configuration, you can add a `configuration` section to th
 - `contractsProperties`: A map that contains properties to be passed to Stubborn Contract components. Those properties might be used by (for example) built-in or custom Stub Downloaders.
 - `failOnNoContracts`: When enabled, will throw an exception when no contracts were found. Defaults to `true`.
 - `failOnInProgress`: If set to `true`, then, if any contracts that are in progress are found, they break the build. Defaults to `true`.
+- `runInProgressTests`: If set to `true`, tests generated from in-progress contracts run instead of being disabled, and a failure is reported as an aborted (skipped) test instead of breaking the build. Supported for JUnit 5 and TestNG. Defaults to `false`.
 - `incrementalContractTests`: When enabled, tests are created only when contracts have changed since last build. Defaults to `true`.
 - `incrementalContractStubs`: When enabled, stubs are created only when contracts have changed since last build. Defaults to `true`.
 - `incrementalContractStubsJar`: When enabled, stubs jar is created only when stubs have changed since last build. Defaults to `true`.

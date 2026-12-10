@@ -43,9 +43,7 @@ class JUnit5IgnoreMethodAnnotation implements MethodAnnotations {
 	@Override
 	public boolean accept(SingleContractMetadata singleContractMetadata) {
 		return this.generatedClassMetaData.configProperties.getTestFramework() == TestFramework.JUNIT5
-				&& (singleContractMetadata.getContractMetadata().isIgnored()
-						|| singleContractMetadata.getContract().isIgnored()
-						|| singleContractMetadata.getContract().isInProgress());
+				&& InProgressTests.disabled(singleContractMetadata, this.generatedClassMetaData.configProperties);
 	}
 
 }

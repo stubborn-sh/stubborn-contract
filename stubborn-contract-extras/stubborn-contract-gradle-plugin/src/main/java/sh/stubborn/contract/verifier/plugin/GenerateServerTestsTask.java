@@ -93,6 +93,8 @@ class GenerateServerTestsTask extends DefaultTask {
 
 	private final Property<Boolean> failOnInProgress;
 
+	private final Property<Boolean> runInProgressTests;
+
 	private final ConfigurableFileCollection classpath;
 
 	private final DirectoryProperty generatedTestSourcesDir;
@@ -124,6 +126,7 @@ class GenerateServerTestsTask extends DefaultTask {
 		this.assertJsonSize = objects.property(Boolean.class);
 		this.assertAvroTypes = objects.property(Boolean.class);
 		this.failOnInProgress = objects.property(Boolean.class);
+		this.runInProgressTests = objects.property(Boolean.class);
 		this.classpath = objects.fileCollection();
 		this.generatedTestSourcesDir = objects.directoryProperty();
 		this.generatedTestResourcesDir = objects.directoryProperty();
@@ -256,6 +259,11 @@ class GenerateServerTestsTask extends DefaultTask {
 		return failOnInProgress;
 	}
 
+	@Input
+	Property<Boolean> getRunInProgressTests() {
+		return runInProgressTests;
+	}
+
 	@Classpath
 	ConfigurableFileCollection getClasspath() {
 		return classpath;
@@ -299,6 +307,7 @@ class GenerateServerTestsTask extends DefaultTask {
 		properties.setAssertJsonSize(assertJsonSize.get());
 		properties.setAssertAvroTypes(assertAvroTypes.get());
 		properties.setFailOnInProgress(failOnInProgress.get());
+		properties.setRunInProgressTests(runInProgressTests.get());
 		return properties;
 	}
 

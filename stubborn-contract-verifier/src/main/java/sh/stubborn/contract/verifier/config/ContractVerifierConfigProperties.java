@@ -207,6 +207,15 @@ public class ContractVerifierConfigProperties {
 	 */
 	private boolean failOnInProgress = true;
 
+	/**
+	 * If set to true then tests generated from contracts that are in progress are not
+	 * disabled: they run, and a failure is reported as an aborted (skipped) test instead
+	 * of failing the build. Supported for JUnit 5 and TestNG. Combine with
+	 * {@code failOnInProgress = false}, which otherwise stops generation as soon as an in
+	 * progress contract is found.
+	 */
+	private boolean runInProgressTests;
+
 	public TestFramework getTestFramework() {
 		return this.testFramework;
 	}
@@ -409,6 +418,14 @@ public class ContractVerifierConfigProperties {
 
 	public void setFailOnInProgress(boolean failOnInProgress) {
 		this.failOnInProgress = failOnInProgress;
+	}
+
+	public boolean isRunInProgressTests() {
+		return this.runInProgressTests;
+	}
+
+	public void setRunInProgressTests(boolean runInProgressTests) {
+		this.runInProgressTests = runInProgressTests;
 	}
 
 }

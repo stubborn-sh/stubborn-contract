@@ -292,6 +292,7 @@ public class StubbornContractGradlePlugin implements Plugin<Project> {
 					.map(Boolean::parseBoolean)
 					.orElse(false));
 			generateServerTestsTask.getFailOnInProgress().convention(extension.getFailOnInProgress());
+			generateServerTestsTask.getRunInProgressTests().convention(extension.getRunInProgressTests());
 			generateServerTestsTask.getClasspath()
 					.from(project.getConfigurations().getByName(CONTRACT_TEST_GENERATOR_RUNTIME_CLASSPATH_CONFIGURATION_NAME));
 			generateServerTestsTask.getGeneratedTestSourcesDir()
