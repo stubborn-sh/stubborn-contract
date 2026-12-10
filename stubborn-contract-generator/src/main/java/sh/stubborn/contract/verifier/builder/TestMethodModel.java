@@ -49,15 +49,31 @@ import org.jspecify.annotations.Nullable;
  * body verbatim from {@code bodyLines}
  * @param response the structured {@code // then:} status/header assertions, or
  * {@code null} to emit the whole {@code // then:} block verbatim from {@code bodyLines}
+ * @param abortException the fully qualified exception the body throws, wrapping any
+ * failure, to report it as aborted rather than failed (a lenient in progress contract),
+ * or {@code null} to emit the body unwrapped
  * @author Marcin Grzejszczak
  * @since 1.0.0
  */
 record TestMethodModel(String name, List<AnnotationModel> annotations, List<String> bodyLines,
-		@Nullable RequestModel request, @Nullable ResponseModel response) {
+		@Nullable RequestModel request, @Nullable ResponseModel response, @Nullable String abortException) {
 
 	TestMethodModel {
 		annotations = List.copyOf(annotations);
 		bodyLines = List.copyOf(bodyLines);
+	}
+
+	/**
+	 * A method whose failures fail the test, with no lenient abort wrapping.
+	 * @param name the method name
+	 * @param annotations method-level annotations, in declaration order
+	 * @param bodyLines verbatim method-body lines, in order
+	 * @param request the structured HTTP request portion, or {@code null}
+	 * @param response the structured {@code // then:} assertions, or {@code null}
+	 */
+	TestMethodModel(String name, List<AnnotationModel> annotations, List<String> bodyLines,
+			@Nullable RequestModel request, @Nullable ResponseModel response) {
+		this(name, annotations, bodyLines, request, response, null);
 	}
 
 	/**
@@ -68,7 +84,7 @@ record TestMethodModel(String name, List<AnnotationModel> annotations, List<Stri
 	 * @param bodyLines verbatim method-body lines, in order
 	 */
 	TestMethodModel(String name, List<AnnotationModel> annotations, List<String> bodyLines) {
-		this(name, annotations, bodyLines, null, null);
+		this(name, annotations, bodyLines, null, null, null);
 	}
 
 	/**
@@ -82,7 +98,7 @@ record TestMethodModel(String name, List<AnnotationModel> annotations, List<Stri
 	 */
 	TestMethodModel(String name, List<AnnotationModel> annotations, List<String> bodyLines,
 			@Nullable RequestModel request) {
-		this(name, annotations, bodyLines, request, null);
+		this(name, annotations, bodyLines, request, null, null);
 	}
 
 }

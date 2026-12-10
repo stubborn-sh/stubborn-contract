@@ -243,6 +243,21 @@ class ContractVerifierTest {
 	}
 
 	@Test
+	@DisplayName("should pass runInProgressTests from the extension to the test generation task")
+	void shouldPassRunInProgressTestsFromTheExtensionToTheTestGenerationTask() {
+		project().getPlugins().apply(StubbornContractGradlePlugin.class);
+		ContractVerifierExtension extension = Objects
+			.requireNonNull(project().getExtensions().findByType(ContractVerifierExtension.class));
+		GenerateServerTestsTask task = (GenerateServerTestsTask) project().getTasks()
+			.getByName(GenerateServerTestsTask.TASK_NAME);
+		then(task.getRunInProgressTests().get()).isFalse();
+
+		extension.setRunInProgressTests(true);
+
+		then(task.getRunInProgressTests().get()).isTrue();
+	}
+
+	@Test
 	@DisplayName("should property merge scm repository settings for publishing stubs to scm")
 	void shouldPropertyMergeScmRepositorySettingsForPublishingStubsToScm() {
 		project().getPlugins().apply(StubbornContractGradlePlugin.class);

@@ -228,11 +228,38 @@ class JavaTestRenderer {
 				lines.add(line.isEmpty() ? "" : "\t\t" + line);
 			}
 		}
+		String abortException = method.abortException();
+		if (abortException != null) {
+			lines = abortingOnFailure(lines, method.name(), abortException);
+		}
 		StringBuilder sb = new StringBuilder();
 		for (String line : lines) {
 			sb.append(line).append('\n');
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * Wraps a lenient in progress test body so that any failure is rethrown as the
+	 * framework's abort exception: the test runs, but a contract that is not met yet is
+	 * reported as aborted (skipped) instead of failing the build.
+	 * @param body the assembled body lines, at absolute indentation
+	 * @param methodName the generated test method name
+	 * @param abortException the fully qualified abort exception type
+	 * @return the wrapped body lines
+	 */
+	private List<String> abortingOnFailure(List<String> body, String methodName, String abortException) {
+		List<String> wrapped = new ArrayList<>();
+		wrapped.add("\t\ttry {");
+		for (String line : body) {
+			wrapped.add(line.isEmpty() ? "" : "\t" + line);
+		}
+		wrapped.add("\t\t}");
+		wrapped.add("\t\tcatch (Throwable inProgressFailure) {");
+		wrapped.add("\t\t\tthrow new " + abortException + "(\"In progress contract [" + methodName
+				+ "] is not met yet\", inProgressFailure);");
+		wrapped.add("\t\t}");
+		return wrapped;
 	}
 
 	/**

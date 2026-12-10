@@ -245,6 +245,15 @@ public class GenerateTestsMojo extends AbstractMojo {
 	private boolean failOnInProgress = true;
 
 	/**
+	 * If set to true then tests generated from contracts that are in progress are not
+	 * disabled: they run, and a failure is reported as an aborted (skipped) test instead
+	 * of failing the build. Supported for JUnit 5 and TestNG. Combine with
+	 * {@code failOnInProgress = false}.
+	 */
+	@Parameter(property = "runInProgressTests", defaultValue = "false")
+	private boolean runInProgressTests;
+
+	/**
 	 * If set to true then tests are created only when contracts have changed since last
 	 * build.
 	 */
@@ -272,6 +281,7 @@ public class GenerateTestsMojo extends AbstractMojo {
 		getLog().info("Generating server tests source code for Spring Cloud Contract Verifier contract verification");
 		final ContractVerifierConfigProperties config = new ContractVerifierConfigProperties();
 		config.setFailOnInProgress(this.failOnInProgress);
+		config.setRunInProgressTests(this.runInProgressTests);
 		// download contracts, unzip them and pass as output directory
 		AetherStubDownloader.setRepositorySystemFromMaven(this.repositorySystem);
 		AetherStubDownloader.setRepositorySystemSessionFromMaven(this.repoSession);

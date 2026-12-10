@@ -252,6 +252,7 @@ The default publication is disabled. As a result, you are able to create any nam
 - `deleteStubsAfterTest`: If set to `false`, does not remove any downloaded contracts from temporary directories.
 - `failOnNoContracts`: When enabled, will throw an exception when no contracts were found. Defaults to `true`.
 - `failOnInProgress`: If set to `true`, then, if any contracts that are in progress are found, they break the build. Defaults to `true`.
+- `runInProgressTests`: If set to `true`, tests generated from in-progress contracts run instead of being disabled, and a failure is reported as an aborted (skipped) test instead of breaking the build. Supported for JUnit 5 and TestNG. Defaults to `false`.
 
 There is also the `contractRepository { ... }` closure that contains the following properties:
 
