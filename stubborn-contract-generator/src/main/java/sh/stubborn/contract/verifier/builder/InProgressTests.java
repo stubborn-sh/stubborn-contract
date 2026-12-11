@@ -29,7 +29,7 @@ import sh.stubborn.contract.verifier.file.SingleContractMetadata;
  * way.
  *
  * @author Tim Ysewyn
- * @since 0.2.5
+ * @since 0.2.6
  */
 final class InProgressTests {
 
