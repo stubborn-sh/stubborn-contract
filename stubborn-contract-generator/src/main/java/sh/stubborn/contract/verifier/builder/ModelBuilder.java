@@ -155,10 +155,10 @@ class ModelBuilder {
 
 	private TestMethodModel methodModel(SingleContractMetadata scm, TestFramework framework,
 			GeneratedClassMetaData meta, TestMode mode) {
-		boolean ignored = isIgnored(scm);
+		boolean ignored = InProgressTests.disabled(scm, meta.configProperties);
 		if (framework == TestFramework.SPOCK) {
 			// Spock has no @Test; an ignored/in-progress contract carries @Ignore
-			// (spock.lang), nothing otherwise (mirrors SpockIgnoreMethodAnnotation). The
+			// (spock.lang), nothing otherwise. The
 			// body is emitted verbatim from the legacy Groovy pipeline — the structured
 			// request/response model targets the Java idiom only.
 			List<AnnotationModel> spockAnnotations = ignored ? List.of(AnnotationModel.marker(SPOCK_IGNORE))
@@ -195,14 +195,8 @@ class ModelBuilder {
 		else {
 			bodyLines = this.bodyExtractor.bodyLines(meta, scm);
 		}
-		return new TestMethodModel(this.nameProvider.methodName(scm), annotations, bodyLines, request, response);
-	}
-
-	// Mirrors JUnit5IgnoreMethodAnnotation#accept: a contract is treated as ignored when
-	// the contract or its metadata is ignored, or the contract is in progress.
-	private boolean isIgnored(SingleContractMetadata scm) {
-		return scm.getContractMetadata().isIgnored() || scm.getContract().isIgnored()
-				|| scm.getContract().isInProgress();
+		return new TestMethodModel(this.nameProvider.methodName(scm), annotations, bodyLines, request, response,
+				InProgressTests.abortException(scm, meta.configProperties));
 	}
 
 	// Mirrors JUnit5OrderClassAnnotation#accept.

@@ -22,8 +22,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 import sh.stubborn.contract.verifier.file.SingleContractMetadata;
 
 /**
@@ -34,14 +32,6 @@ import sh.stubborn.contract.verifier.file.SingleContractMetadata;
  * @since 1.0.0
  */
 final class SingleMethodBuilder {
-
-	private static final Log log = LogFactory.getLog(SingleMethodBuilder.class);
-
-	private List<MethodAnnotations> methodAnnotations = new LinkedList<>();
-
-	private List<MethodMetadata> methodMetadata = new LinkedList<>();
-
-	private List<MethodPreProcessor> methodPreProcessors = new LinkedList<>();
 
 	private List<MethodPostProcessor> methodPostProcessors = new LinkedList<>();
 
@@ -62,29 +52,6 @@ final class SingleMethodBuilder {
 
 	static SingleMethodBuilder builder(BlockBuilder blockBuilder, GeneratedClassMetaData generatedClassMetaData) {
 		return new SingleMethodBuilder(blockBuilder, generatedClassMetaData);
-	}
-
-	SingleMethodBuilder methodAnnotation(MethodAnnotations methodAnnotations) {
-		this.methodAnnotations.add(methodAnnotations);
-		return this;
-	}
-
-	MethodAnnotationBuilder methodAnnotation() {
-		return new MethodAnnotationBuilder(this);
-	}
-
-	SingleMethodBuilder methodAnnotation(MethodAnnotations... methodAnnotations) {
-		this.methodAnnotations.addAll(Arrays.asList(methodAnnotations));
-		return this;
-	}
-
-	MethodMetadataBuilder methodMetadata() {
-		return new MethodMetadataBuilder(this);
-	}
-
-	SingleMethodBuilder methodMetadata(MethodMetadata... methodMetadata) {
-		this.methodMetadata.addAll(Arrays.asList(methodMetadata));
-		return this;
 	}
 
 	SingleMethodBuilder restAssured() {
@@ -142,72 +109,9 @@ final class SingleMethodBuilder {
 		return this;
 	}
 
-	SingleMethodBuilder methodPreProcessor(MethodPreProcessor methodPreProcessor) {
-		this.methodPreProcessors.add(methodPreProcessor);
-		return this;
-	}
-
 	SingleMethodBuilder methodPostProcessor(MethodPostProcessor methodPostProcessor) {
 		this.methodPostProcessors.add(methodPostProcessor);
 		return this;
-	}
-
-	/**
-	 * Mutates the {@link BlockBuilder} to generate a methodBuilder.
-	 * @return block builder with contents of a single methodBuilder
-	 */
-	BlockBuilder build() {
-		MethodMetadata methodMetadatum = pickMetadatum();
-		// \n
-		this.blockBuilder.addEmptyLine();
-		this.generatedClassMetaData.toSingleContractMetadata().forEach((metaData) -> {
-			boolean stopProcessing = shouldStopProcessing(metaData);
-			if (stopProcessing) {
-				if (log.isDebugEnabled()) {
-					log.debug("The method for meta data [" + metaData
-							+ "] will not be processed further. At least one method pre-processor declared that this method should be skipped.");
-				}
-				return;
-			}
-			// @Test
-			if (visit(this.methodAnnotations, metaData, false)) {
-				this.blockBuilder.addEmptyLine();
-			}
-			// @formatter:off
-			// public void validate_foo()
-			this.blockBuilder.append(methodMetadatum::modifier)
-					.appendWithSpace(methodMetadatum::returnType)
-					.appendWithSpace(() -> methodMetadatum.name(metaData))
-					.append("() throws Exception ");
-			// (space) {
-			this.blockBuilder.inBraces(() -> appendMethodBody(metaData));
-			this.blockBuilder.addEmptyLine();
-			this.methodPostProcessors.stream()
-				.filter((m) -> m.accept(metaData))
-				.forEach((m) -> m.apply(metaData));
-			// }
-		});
-		// @formatter:on
-		return this.blockBuilder;
-	}
-
-	/**
-	 * Appends a single method's body (givens/whens/thens) to the {@link BlockBuilder},
-	 * without the signature, annotations or enclosing braces.
-	 * @param metaData the contract to render
-	 * @return the block builder
-	 */
-	BlockBuilder appendMethodBody(SingleContractMetadata metaData) {
-		// (indent) given
-		if (visit(this.givens, metaData)) {
-			this.blockBuilder.addEmptyLine();
-		}
-		// (indent) when
-		visit(this.whens, metaData);
-		this.blockBuilder.addEmptyLine();
-		// (indent) then
-		visit(this.thens, metaData);
-		return this.blockBuilder;
 	}
 
 	/**
@@ -215,15 +119,14 @@ final class SingleMethodBuilder {
 	 * signature, annotations or braces), applying the method post-processors. Used by
 	 * {@link LegacyMethodBodyExtractor} to capture the legacy body for a single contract.
 	 * @param metaData the contract to render
-	 * @return the block builder
 	 */
-	BlockBuilder buildSingleMethodBody(SingleContractMetadata metaData) {
-		if (shouldStopProcessing(metaData)) {
-			return this.blockBuilder;
+	void buildSingleMethodBody(SingleContractMetadata metaData) {
+		if (visit(this.givens, metaData)) {
+			this.blockBuilder.addEmptyLine();
 		}
-		appendMethodBody(metaData);
-		this.methodPostProcessors.stream().filter((m) -> m.accept(metaData)).forEach((m) -> m.apply(metaData));
-		return this.blockBuilder;
+		visit(this.whens, metaData);
+		this.blockBuilder.addEmptyLine();
+		buildThenOnly(metaData);
 	}
 
 	/**
@@ -233,37 +136,13 @@ final class SingleMethodBuilder {
 	 * the verbatim {@code // then:} block when the request portion is emitted from the
 	 * structured {@link RequestModel}.
 	 * @param metaData the contract to render
-	 * @return the block builder
 	 */
-	BlockBuilder buildThenOnly(SingleContractMetadata metaData) {
-		if (shouldStopProcessing(metaData)) {
-			return this.blockBuilder;
-		}
+	void buildThenOnly(SingleContractMetadata metaData) {
 		visit(this.thens, metaData);
 		this.methodPostProcessors.stream().filter((m) -> m.accept(metaData)).forEach((m) -> m.apply(metaData));
-		return this.blockBuilder;
-	}
-
-	private boolean shouldStopProcessing(SingleContractMetadata metaData) {
-		List<MethodPreProcessor> matchingPreProcessors = this.methodPreProcessors.stream()
-			.filter((m) -> m.accept(metaData))
-			.collect(Collectors.toCollection(LinkedList::new));
-		matchingPreProcessors.forEach((m) -> m.apply(metaData));
-		return matchingPreProcessors.stream().anyMatch((m) -> !m.shouldContinue());
-	}
-
-	private MethodMetadata pickMetadatum() {
-		return this.methodMetadata.stream()
-			.filter(Acceptor::accept)
-			.findFirst()
-			.orElseThrow(() -> new IllegalStateException("No matching method metadata found"));
 	}
 
 	private boolean visit(List<? extends MethodVisitor> list, SingleContractMetadata metaData) {
-		return visit(list, metaData, true);
-	}
-
-	private boolean visit(List<? extends MethodVisitor> list, SingleContractMetadata metaData, boolean addLineEnding) {
 		List<? extends MethodVisitor> visitors = list.stream()
 			.filter((o) -> o.accept(metaData))
 			.collect(Collectors.toList());
@@ -271,9 +150,7 @@ final class SingleMethodBuilder {
 		while (iterator.hasNext()) {
 			MethodVisitor visitor = iterator.next();
 			visitor.apply(metaData);
-			if (addLineEnding) {
-				this.blockBuilder.addEndingIfNotPresent();
-			}
+			this.blockBuilder.addEndingIfNotPresent();
 			if (iterator.hasNext()) {
 				this.blockBuilder.addEmptyLine();
 			}

@@ -24,18 +24,19 @@ import java.util.List;
 import java.util.Map;
 
 import org.assertj.core.api.BDDAssertions;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.BDDMockito;
 import sh.stubborn.contract.spec.Contract;
 import sh.stubborn.contract.verifier.builder.SingleTestGenerator;
 import sh.stubborn.contract.verifier.config.ContractVerifierConfigProperties;
+import sh.stubborn.contract.verifier.config.TestFramework;
 import sh.stubborn.contract.verifier.file.ContractFileScanner;
 import sh.stubborn.contract.verifier.file.ContractMetadata;
 
-public class TestGeneratorTests {
+class TestGeneratorTests {
 
 	@Test
-	public void should_throw_exception_when_in_progress_contracts_found() {
+	void should_throw_exception_when_in_progress_contracts_found() {
 		// given:
 		ContractVerifierConfigProperties properties = new ContractVerifierConfigProperties();
 		properties.setFailOnInProgress(true);
@@ -71,7 +72,7 @@ public class TestGeneratorTests {
 	}
 
 	@Test
-	public void should_not_throw_exception_when_in_progress_contracts_found_but_the_fail_on_in_progress_switch_is_off() {
+	void should_not_throw_exception_when_in_progress_contracts_found_but_the_fail_on_in_progress_switch_is_off() {
 		// given:
 		ContractVerifierConfigProperties properties = new ContractVerifierConfigProperties();
 		properties.setFailOnInProgress(false);
@@ -107,6 +108,53 @@ public class TestGeneratorTests {
 		testGenerator.generateTestClasses("com.example");
 
 		// then: noExceptionThrown()
+	}
+
+	@Test
+	void should_throw_exception_when_running_in_progress_tests_with_spock() {
+		BDDAssertions.thenThrownBy(() -> inProgressTestGenerator(TestFramework.SPOCK).generateTestClasses("com.example"))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("[runInProgressTests]")
+			.hasMessageContaining("[SPOCK]");
+	}
+
+	@Test
+	void should_throw_exception_when_running_in_progress_tests_with_a_custom_test_framework() {
+		BDDAssertions.thenThrownBy(() -> inProgressTestGenerator(TestFramework.CUSTOM).generateTestClasses("com.example"))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("[runInProgressTests]")
+			.hasMessageContaining("[CUSTOM]");
+	}
+
+	private TestGenerator inProgressTestGenerator(TestFramework framework) {
+		ContractVerifierConfigProperties properties = new ContractVerifierConfigProperties();
+		properties.setFailOnInProgress(false);
+		properties.setRunInProgressTests(true);
+		properties.setTestFramework(framework);
+		properties.setContractsDslDir(new File("."));
+		Map<Path, List<ContractMetadata>> multimap = new LinkedHashMap<>();
+		Path path = new File(".").toPath();
+		multimap.computeIfAbsent(path, (k) -> new ArrayList<>())
+			.add(new ContractMetadata(path, false, 0, null, Contract.make((it) -> {
+				it.inProgress();
+				it.request((r) -> {
+					r.method(r.GET());
+					r.url("/foo");
+				});
+				it.response((r) -> r.status(r.OK()));
+			})));
+		ContractFileScanner scanner = new ContractFileScanner(null, null, null, null, null) {
+			@Override
+			public Map<Path, List<ContractMetadata>> findContractsRecursively() {
+				return multimap;
+			}
+		};
+		return new TestGenerator(properties, BDDMockito.mock(SingleTestGenerator.class),
+				BDDMockito.mock(FileSaver.class), scanner) {
+			@Override
+			void processAll(Map<Path, List<ContractMetadata>> contracts, String basePackageName) {
+			}
+		};
 	}
 
 }

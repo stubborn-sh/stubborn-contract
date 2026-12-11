@@ -149,6 +149,14 @@ public class ContractVerifierExtension implements Serializable {
 	 */
 	private final Property<Boolean> failOnInProgress;
 
+	/**
+	 * If set to true then tests generated from contracts that are in progress are not
+	 * disabled: they run, and a failure is reported as an aborted (skipped) test instead
+	 * of failing the build. Supported for JUnit 5 and TestNG. Combine with
+	 * {@code failOnInProgress = false}.
+	 */
+	private final Property<Boolean> runInProgressTests;
+
 	private final ContractRepository contractRepository;
 
 	private final PublishStubsToScm publishStubsToScm;
@@ -249,6 +257,7 @@ public class ContractVerifierExtension implements Serializable {
 		this.assertJsonSize = objects.property(Boolean.class).convention(false);
 		this.failOnNoContracts = objects.property(Boolean.class).convention(true);
 		this.failOnInProgress = objects.property(Boolean.class).convention(true);
+		this.runInProgressTests = objects.property(Boolean.class).convention(false);
 		this.contractRepository = objects.newInstance(ContractRepository.class);
 		this.publishStubsToScm = objects.newInstance(PublishStubsToScm.class);
 		this.contractDependency = objects.newInstance(Dependency.class);
@@ -431,6 +440,14 @@ public class ContractVerifierExtension implements Serializable {
 
 	public void setFailOnInProgress(boolean failOnInProgress) {
 		this.failOnInProgress.set(failOnInProgress);
+	}
+
+	public Property<Boolean> getRunInProgressTests() {
+		return runInProgressTests;
+	}
+
+	public void setRunInProgressTests(boolean runInProgressTests) {
+		this.runInProgressTests.set(runInProgressTests);
 	}
 
 	public ContractRepository getContractRepository() {

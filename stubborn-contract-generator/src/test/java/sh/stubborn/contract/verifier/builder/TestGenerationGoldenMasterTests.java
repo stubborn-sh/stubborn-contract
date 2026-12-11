@@ -54,7 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * test then writes the current output to the golden files and passes. Without the flag it
  * compares and fails on any difference. A missing golden always fails (unless updating)
  * so new corpus entries can't silently pass. Entries whose name ends with {@code _typed}
- * are generated with {@code assertAvroTypes} on.
+ * are generated with {@code assertAvroTypes} on, and entries whose name ends with
+ * {@code _in_progress_run} with {@code runInProgressTests} on.
  *
  * @author Marcin Grzejszczak
  */
@@ -72,7 +73,22 @@ class TestGenerationGoldenMasterTests {
 	 * Representative corpus. Keep each contract small and focused on one shape; breadth
 	 * comes from the framework/mode matrix. Expand as the migration ports more surface.
 	 */
-	private static final Map<String, String> CONTRACTS = Map.ofEntries(Map.entry("http_json_put", """
+	private static final Map<String, String> CONTRACTS = Map.ofEntries(Map.entry("http_in_progress_run", """
+			sh.stubborn.contract.spec.Contract.make {
+				inProgress()
+				request {
+					method 'PUT'
+					url '/foo'
+					headers { contentType(applicationJson()) }
+					body([foo: 'bar'])
+				}
+				response {
+					status OK()
+					headers { contentType(applicationJson()) }
+					body([status: 'ok'])
+				}
+			}
+			"""), Map.entry("http_json_put", """
 			sh.stubborn.contract.spec.Contract.make {
 				request {
 					method 'PUT'
@@ -267,15 +283,19 @@ class TestGenerationGoldenMasterTests {
 			// contracts
 			// pin one Java and one Groovy rendering.
 			.filter((args) -> !args.get()[0].toString().startsWith("messaging_")
-					|| (args.get()[2] == TestMode.MOCKMVC && args.get()[1] != TestFramework.TESTNG));
+					|| (args.get()[2] == TestMode.MOCKMVC && args.get()[1] != TestFramework.TESTNG))
+			// Running in progress tests changes only the method framing, which is the
+			// same for every test mode, and is not supported for Spock.
+			.filter((args) -> !args.get()[0].toString().endsWith("_in_progress_run")
+					|| (args.get()[2] == TestMode.MOCKMVC && args.get()[1] != TestFramework.SPOCK));
 	}
 
 	@ParameterizedTest(name = "{0} [{1}/{2}]")
 	@MethodSource("corpus")
 	void generator_output_matches_golden(String contractName, TestFramework framework, TestMode mode)
 			throws IOException {
-		String generated = normalize(
-				generate(CONTRACTS.get(contractName), framework, mode, contractName.endsWith("_typed")));
+		String generated = normalize(generate(CONTRACTS.get(contractName), framework, mode,
+				contractName.endsWith("_typed"), contractName.endsWith("_in_progress_run")));
 
 		Path golden = GOLDEN_DIR.resolve(contractName + "__" + framework + "__" + mode + ".txt");
 		if (UPDATE) {
@@ -290,8 +310,8 @@ class TestGenerationGoldenMasterTests {
 		assertThat(generated).as("Generated output drifted from golden %s", golden).isEqualTo(expected);
 	}
 
-	private String generate(String contractDsl, TestFramework framework, TestMode mode, boolean assertAvroTypes)
-			throws IOException {
+	private String generate(String contractDsl, TestFramework framework, TestMode mode, boolean assertAvroTypes,
+			boolean runInProgressTests) throws IOException {
 		File contractFile = new File(this.tmp, "contract.groovy");
 		Files.writeString(contractFile.toPath(), contractDsl, StandardCharsets.UTF_8);
 
@@ -299,12 +319,15 @@ class TestGenerationGoldenMasterTests {
 		properties.setTestFramework(framework);
 		properties.setTestMode(mode);
 		properties.setAssertAvroTypes(assertAvroTypes);
+		properties.setRunInProgressTests(runInProgressTests);
 		// Needed by contracts whose body reads a file (body(file('request.json'))): the
 		// generator writes the referenced fixture into these dirs as a side effect.
 		properties.setGeneratedTestSourcesDir(this.tmp);
 		properties.setGeneratedTestResourcesDir(this.tmp);
 
-		ContractMetadata contract = new ContractMetadata(contractFile.toPath(), true, 1, 2,
+		// Every other entry pins the ignored-file layout; an ignored file stays disabled
+		// even with runInProgressTests on, so the in progress entry is not ignored.
+		ContractMetadata contract = new ContractMetadata(contractFile.toPath(), !runInProgressTests, 1, 2,
 				GroovyContractConverter.convertAsCollection(new File("/"), contractFile));
 		return new ModelBasedTestGenerator().buildClass(properties, List.of(contract), "com/example",
 				new SingleTestGenerator.GeneratedClassData("ContractTest", "com.example", contractFile.toPath()));

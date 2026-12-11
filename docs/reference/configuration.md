@@ -47,6 +47,7 @@ These are the key configuration properties for Stubborn Contract Verifier (Maven
 | `stubsOutputDir` | `$buildDir/stubs` | Directory for generated WireMock stubs |
 | `failOnNoContracts` | `true` | Throws an exception when no contracts are found |
 | `failOnInProgress` | `true` | Fails the build if any in-progress contracts are found |
+| `runInProgressTests` | `false` | Runs tests from in-progress contracts and reports failures as aborted instead of failing the build (JUnit 5, TestNG) |
 | `incrementalContractTests` | `true` | Only generate tests when contracts change |
 | `incrementalContractStubs` | `true` | Only generate stubs when contracts change |
 | `convertToYaml` | `false` | Converts all DSLs to YAML format |
