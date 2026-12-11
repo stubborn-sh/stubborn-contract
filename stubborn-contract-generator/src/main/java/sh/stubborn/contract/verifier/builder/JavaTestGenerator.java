@@ -52,15 +52,6 @@ public class JavaTestGenerator implements SingleTestGenerator {
 	SingleMethodBuilder singleMethodBuilder(BlockBuilder builder, GeneratedClassMetaData metaData) {
 		// @formatter:off
 		return SingleMethodBuilder.builder(builder, metaData)
-				.methodAnnotation()
-					.jUnit5()
-					.testNG()
-					.spock()
-					.build()
-				.methodMetadata()
-					.jUnit()
-					.spock()
-					.build()
 				.restAssured()
 				.customMode()
 				.jaxRs()
