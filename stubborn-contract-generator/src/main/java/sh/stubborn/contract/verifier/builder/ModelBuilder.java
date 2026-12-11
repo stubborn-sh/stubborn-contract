@@ -158,7 +158,7 @@ class ModelBuilder {
 		boolean ignored = InProgressTests.disabled(scm, meta.configProperties);
 		if (framework == TestFramework.SPOCK) {
 			// Spock has no @Test; an ignored/in-progress contract carries @Ignore
-			// (spock.lang), nothing otherwise (mirrors SpockIgnoreMethodAnnotation). The
+			// (spock.lang), nothing otherwise. The
 			// body is emitted verbatim from the legacy Groovy pipeline — the structured
 			// request/response model targets the Java idiom only.
 			List<AnnotationModel> spockAnnotations = ignored ? List.of(AnnotationModel.marker(SPOCK_IGNORE))
