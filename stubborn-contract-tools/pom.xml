@@ -16,7 +16,7 @@
 
 	<name>Stubborn Contract Tools</name>
 	<description>Stubborn Contract Tools</description>
-	<url>https://github.com/spring-cloud/stubborn-contract</url>
+	<url>https://github.com/stubborn-sh/stubborn-contract</url>
 
 	<licenses>
 		<license>
@@ -26,12 +26,12 @@
 	</licenses>
 
 	<scm>
-		<connection>scm:git:https://github.com/spring-cloud/stubborn-contract.git
+		<connection>scm:git:https://github.com/stubborn-sh/stubborn-contract.git
 		</connection>
 		<developerConnection>
-			scm:git:git@github.com:spring-cloud/stubborn-contract.git
+			scm:git:git@github.com:stubborn-sh/stubborn-contract.git
 		</developerConnection>
-		<url>https://github.com/spring-cloud/stubborn-contract</url>
+		<url>https://github.com/stubborn-sh/stubborn-contract</url>
 		<tag>HEAD</tag>
 	</scm>
 
