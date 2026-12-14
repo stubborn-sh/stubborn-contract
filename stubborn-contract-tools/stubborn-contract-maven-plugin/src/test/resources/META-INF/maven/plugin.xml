@@ -504,7 +504,7 @@ This parameter is only used when goal is executed outside of maven project.
           <type>boolean</type>
           <required>false</required>
           <editable>true</editable>
-          <description>If set to true then tests generated from contracts that are in progress are not disabled: they run, and a failure is reported as an aborted (skipped) test instead of failing the build. Supported for JUnit 5 and TestNG. Combine with failOnInProgress = false.</description>
+          <description>If set to true then tests generated from contracts that are in progress are not disabled: they run, and a failure is reported as an aborted (skipped) test instead of failing the build. Supported for JUnit 5, TestNG and Spock. Combine with failOnInProgress = false.</description>
         </parameter>
         <parameter>
           <name>failOnNoContracts</name>

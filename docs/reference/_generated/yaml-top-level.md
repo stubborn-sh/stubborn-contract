@@ -10,5 +10,5 @@
 | `name` | Name for the generated test method (auto-generated from the file name if absent). |
 | `priority` | Stub priority — a lower number wins over a higher one. |
 | `ignored` | Exclude from test generation; the stub is still generated. |
-| `inProgress` | Mark as in-progress; generates a skipped/`@Disabled` test, the stub is still usable. |
+| `inProgress` | Mark as in-progress; generates a disabled test, or one that runs without failing the build when `runInProgressTests` is set. The stub is still usable. |
 | `metadata` | Metadata map passed through to converters and tooling, keyed by entry (for example `kafka` or `wiremock`). The entries the framework reads are listed in the Contract Metadata reference. |

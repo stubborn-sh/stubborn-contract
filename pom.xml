@@ -38,6 +38,7 @@
 		<spring-cloud-commons.version>5.0.3</spring-cloud-commons.version>
 		<jopt-simple.version>5.0.4</jopt-simple.version>
 		<cglib.version>3.3.0</cglib.version>
+		<testng.version>7.5.1</testng.version>
 		<spock-spring.version>2.4-groovy-4.0</spock-spring.version> <!-- @releaser:version-check-off -->
 		<handlebars.version>4.5.5</handlebars.version>
 		<commons-text.version>1.14.0</commons-text.version>
@@ -320,6 +321,11 @@
 				<groupId>cglib</groupId>
 				<artifactId>cglib</artifactId>
 				<version>${cglib.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.testng</groupId>
+				<artifactId>testng</artifactId>
+				<version>${testng.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>org.spockframework</groupId>

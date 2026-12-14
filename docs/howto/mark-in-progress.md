@@ -89,4 +89,16 @@ contracts {
 
 From the Maven command line, pass `-DfailOnInProgress=false -DrunInProgressTests=true`.
 
-Contracts that are also marked as ignored stay disabled. `runInProgressTests` is supported for the JUnit 5 and TestNG test frameworks. Spock fails generation with an explicit error because its `then:` conditions are assertions only at the top level of the block, so a failing test cannot be turned into an aborted one.
+The Maven plugin regenerates tests only when contract files are added or removed, so run `mvn clean` after changing `runInProgressTests`. Gradle picks up the change on its own.
+
+Contracts that are also marked as ignored stay disabled. `runInProgressTests` is supported for the JUnit 5, TestNG and Spock test frameworks. A `CUSTOM` test framework fails generation with an explicit error.
+
+The generated test is marked with the `InProgress` annotation of its test framework, and the test body is left as it is:
+
+| Test framework | Annotation | How a failure is turned into a skip |
+|---|---|---|
+| JUnit 5 | `sh.stubborn.contract.verifier.inprogress.junit.InProgress` | A JUnit extension aborts the test, also when its `@BeforeEach` or `@AfterEach` fails |
+| TestNG | `sh.stubborn.contract.verifier.inprogress.testng.InProgress` | The `InProgressListener`, registered with `@Listeners` on the generated class, marks the test as skipped |
+| Spock | `sh.stubborn.contract.verifier.inprogress.spock.InProgress` | A Spock extension aborts the feature, also when a `then:` condition fails or its `setup()` or `cleanup()` fails |
+
+The annotations live in `stubborn-contract-verifier`, which the generated tests already depend on.

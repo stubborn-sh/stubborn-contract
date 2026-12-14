@@ -33,7 +33,7 @@ A contract can contain the following top-level elements:
 - **description**: An optional description for the contract.
 - **name**: An optional name. If provided, it is used to name the generated test method.
 - **ignored**: Set to `true` to ignore the contract (no test generated, no stub generated).
-- **inProgress**: Set to `true` to mark a contract as in-progress (stub generated but no test generated on the producer side).
+- **inProgress**: Set to `true` to mark a contract as in-progress (stub generated; on the producer side the test is generated disabled, or runs without failing the build when `runInProgressTests` is set).
 - **request**: The expected request (HTTP or messaging input).
 - **response**: The expected response (HTTP or messaging output).
 
@@ -74,7 +74,7 @@ sh.stubborn.contract.spec.Contract.make {
 
 ### Contracts in Progress
 
-If a contract is in progress, on the producer side, tests are not generated, but the stub is generated. See the [how-to guide on marking contracts in progress](../howto/mark-in-progress).
+If a contract is in progress, the stub is generated, and on the producer side the generated test is disabled. With `runInProgressTests` set, the test runs and a failure does not fail the build. See the [how-to guide on marking contracts in progress](../howto/mark-in-progress).
 
 ```groovy
 sh.stubborn.contract.spec.Contract.make {

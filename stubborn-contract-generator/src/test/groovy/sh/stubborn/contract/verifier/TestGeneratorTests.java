@@ -111,22 +111,26 @@ class TestGeneratorTests {
 	}
 
 	@Test
-	void should_throw_exception_when_running_in_progress_tests_with_spock() {
-		BDDAssertions.thenThrownBy(() -> inProgressTestGenerator(TestFramework.SPOCK).generateTestClasses("com.example"))
-			.isInstanceOf(IllegalStateException.class)
-			.hasMessageContaining("[runInProgressTests]")
-			.hasMessageContaining("[SPOCK]");
+	void should_accept_running_in_progress_tests_with_spock() {
+		BDDAssertions.thenNoException()
+			.isThrownBy(() -> inProgressTestGenerator(TestFramework.SPOCK, true).generateTestClasses("com.example"));
+	}
+
+	@Test
+	void should_accept_a_custom_test_framework_when_no_contract_is_in_progress() {
+		BDDAssertions.thenNoException()
+			.isThrownBy(() -> inProgressTestGenerator(TestFramework.CUSTOM, false).generateTestClasses("com.example"));
 	}
 
 	@Test
 	void should_throw_exception_when_running_in_progress_tests_with_a_custom_test_framework() {
-		BDDAssertions.thenThrownBy(() -> inProgressTestGenerator(TestFramework.CUSTOM).generateTestClasses("com.example"))
+		BDDAssertions.thenThrownBy(() -> inProgressTestGenerator(TestFramework.CUSTOM, true).generateTestClasses("com.example"))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("[runInProgressTests]")
 			.hasMessageContaining("[CUSTOM]");
 	}
 
-	private TestGenerator inProgressTestGenerator(TestFramework framework) {
+	private TestGenerator inProgressTestGenerator(TestFramework framework, boolean inProgress) {
 		ContractVerifierConfigProperties properties = new ContractVerifierConfigProperties();
 		properties.setFailOnInProgress(false);
 		properties.setRunInProgressTests(true);
@@ -136,7 +140,7 @@ class TestGeneratorTests {
 		Path path = new File(".").toPath();
 		multimap.computeIfAbsent(path, (k) -> new ArrayList<>())
 			.add(new ContractMetadata(path, false, 0, null, Contract.make((it) -> {
-				it.inProgress();
+				it.setInProgress(inProgress);
 				it.request((r) -> {
 					r.method(r.GET());
 					r.url("/foo");
@@ -153,6 +157,7 @@ class TestGeneratorTests {
 				BDDMockito.mock(FileSaver.class), scanner) {
 			@Override
 			void processAll(Map<Path, List<ContractMetadata>> contracts, String basePackageName) {
+				// Only the up-front checks are under test, not the generation.
 			}
 		};
 	}

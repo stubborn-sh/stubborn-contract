@@ -1,8 +1,3 @@
 {{#each annotations}}	{{{this}}}
 {{/each}}	public void {{name}}() throws Exception {
-{{#if abortException}}		try {
-{{{body}}}		}
-		catch (Throwable inProgressFailure) {
-			throw new {{{abortException}}}("In progress contract [{{name}}] is not met yet", inProgressFailure);
-		}
-{{else}}{{{body}}}{{/if}}	}
+{{{body}}}	}

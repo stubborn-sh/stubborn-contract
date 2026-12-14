@@ -37,10 +37,10 @@ class JUnit5IgnoreImports implements Imports {
 
 	@Override
 	public boolean accept() {
-		return this.generatedClassMetaData.configProperties
-			.getTestFramework() == TestFramework.JUNIT5 && this.generatedClassMetaData.listOfFiles.stream()
-				.anyMatch(
-						(metadata) -> InProgressTests.disabled(metadata, this.generatedClassMetaData.configProperties));
+		return this.generatedClassMetaData.configProperties.getTestFramework() == TestFramework.JUNIT5
+				&& this.generatedClassMetaData.listOfFiles.stream()
+					.anyMatch((metadata) -> InProgressPolicy.isDisabled(metadata,
+							this.generatedClassMetaData.configProperties));
 	}
 
 }

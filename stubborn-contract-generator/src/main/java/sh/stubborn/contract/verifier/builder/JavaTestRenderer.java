@@ -167,7 +167,6 @@ class JavaTestRenderer {
 			}
 			map.put("annotations", annotations);
 			map.put("name", method.name());
-			map.put("abortException", method.abortException());
 			map.put("body", body(method));
 			methods.add(map);
 		}
@@ -229,10 +228,9 @@ class JavaTestRenderer {
 				lines.add(line.isEmpty() ? "" : "\t\t" + line);
 			}
 		}
-		String indent = (method.abortException() != null) ? "\t" : "";
 		StringBuilder sb = new StringBuilder();
 		for (String line : lines) {
-			sb.append(line.isEmpty() ? "" : indent + line).append('\n');
+			sb.append(line).append('\n');
 		}
 		return sb.toString();
 	}

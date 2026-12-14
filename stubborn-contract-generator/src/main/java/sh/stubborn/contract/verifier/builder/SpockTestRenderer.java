@@ -147,10 +147,11 @@ class SpockTestRenderer {
 		List<Map<String, Object>> methods = new ArrayList<>();
 		for (TestMethodModel method : methodModels) {
 			Map<String, Object> map = new LinkedHashMap<>();
-			// Spock's only method annotation is @Ignore; the model carries it (and
-			// nothing
-			// else) for an ignored/in-progress contract.
-			map.put("ignore", !method.annotations().isEmpty());
+			List<String> annotations = new ArrayList<>();
+			for (AnnotationModel annotation : method.annotations()) {
+				annotations.add(annotation(annotation));
+			}
+			map.put("annotations", annotations);
 			map.put("name", method.name());
 			map.put("body", body(method.bodyLines()));
 			methods.add(map);

@@ -285,9 +285,9 @@ class TestGenerationGoldenMasterTests {
 			.filter((args) -> !args.get()[0].toString().startsWith("messaging_")
 					|| (args.get()[2] == TestMode.MOCKMVC && args.get()[1] != TestFramework.TESTNG))
 			// Running in progress tests changes only the method framing, which is the
-			// same for every test mode, and is not supported for Spock.
+			// same for every test mode.
 			.filter((args) -> !args.get()[0].toString().endsWith("_in_progress_run")
-					|| (args.get()[2] == TestMode.MOCKMVC && args.get()[1] != TestFramework.SPOCK));
+					|| args.get()[2] == TestMode.MOCKMVC);
 	}
 
 	@ParameterizedTest(name = "{0} [{1}/{2}]")

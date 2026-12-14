@@ -210,7 +210,7 @@ public class ContractVerifierConfigProperties {
 	/**
 	 * If set to true then tests generated from contracts that are in progress are not
 	 * disabled: they run, and a failure is reported as an aborted (skipped) test instead
-	 * of failing the build. Supported for JUnit 5 and TestNG. Combine with
+	 * of failing the build. Supported for JUnit 5, TestNG and Spock. Combine with
 	 * {@code failOnInProgress = false}, which otherwise stops generation as soon as an in
 	 * progress contract is found.
 	 */

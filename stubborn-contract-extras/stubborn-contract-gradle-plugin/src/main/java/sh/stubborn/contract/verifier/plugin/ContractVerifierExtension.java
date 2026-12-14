@@ -152,7 +152,7 @@ public class ContractVerifierExtension implements Serializable {
 	/**
 	 * If set to true then tests generated from contracts that are in progress are not
 	 * disabled: they run, and a failure is reported as an aborted (skipped) test instead
-	 * of failing the build. Supported for JUnit 5 and TestNG. Combine with
+	 * of failing the build. Supported for JUnit 5, TestNG and Spock. Combine with
 	 * {@code failOnInProgress = false}.
 	 */
 	private final Property<Boolean> runInProgressTests;
