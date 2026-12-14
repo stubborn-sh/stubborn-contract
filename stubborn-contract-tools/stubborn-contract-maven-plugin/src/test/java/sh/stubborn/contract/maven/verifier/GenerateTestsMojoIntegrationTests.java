@@ -28,6 +28,7 @@ import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.BDDAssertions.then;
 import static org.mockito.Mockito.mock;
@@ -91,6 +92,26 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 		then(project.getTestCompileSourceRoots()).contains(targetDir.resolve(GENERATED_SOURCES).toString());
 		then(project.getTestResources()).extracting(Resource::getDirectory)
 			.contains(targetDir.resolve(GENERATED_RESOURCES).toString());
+	}
+
+	@Test
+	@InjectMojo(goal = "generateTests", pom = "pom.xml")
+	@Basedir("src/test/projects/basic")
+	void shouldRegenerateTestsWhenContractContentChanged(GenerateTestsMojo mojo, @TempDir Path contracts)
+			throws Exception {
+		Path targetDir = prepareTargetDir(mojo);
+		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", true);
+		Path contract = contracts.resolve("Sample.groovy");
+		Files.copy(Path.of(MojoExtension.getBasedir(), "src/test/resources/contracts/Sample.groovy"), contract);
+		MojoExtension.setVariableValueToObject(mojo, "contractsDirectory", contracts.toFile());
+		mojo.execute();
+
+		Files.writeString(contract, Files.readString(contract).replace("/users/john", "/users/jane"));
+		setupBuildPaths(mojo, targetDir);
+		mojo.execute();
+
+		List<Path> generatedJava = filesEndingWith(targetDir.resolve(GENERATED_SOURCES), ".java");
+		then(Files.readString(generatedJava.get(0))).contains("/users/jane").doesNotContain("/users/john");
 	}
 
 	private Path prepareTargetDir(GenerateTestsMojo mojo) throws Exception {

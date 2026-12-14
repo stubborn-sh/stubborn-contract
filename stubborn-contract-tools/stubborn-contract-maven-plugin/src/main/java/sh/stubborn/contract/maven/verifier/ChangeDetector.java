@@ -17,6 +17,14 @@
 package sh.stubborn.contract.maven.verifier;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HexFormat;
 
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.MojoExecution;
@@ -25,6 +33,8 @@ import org.apache.maven.shared.incremental.IncrementalBuildHelper;
 import org.apache.maven.shared.utils.io.DirectoryScanner;
 
 final class ChangeDetector {
+
+	private static final String INPUT_FILES_DIGEST_FILENAME = "inputFiles.sha256";
 
 	private ChangeDetector() {
 	}
@@ -39,13 +49,55 @@ final class ChangeDetector {
 		DirectoryScanner scanner = incrementalBuildHelper.getDirectoryScanner();
 		scanner.setBasedir(contractsDirectory);
 		scanner.scan();
-		boolean changeDetected = incrementalBuildHelper.inputFileTreeChanged(scanner);
-		if (scanner.getIncludedFiles().length == 0) {
+		String[] inputFiles = scanner.getIncludedFiles();
+		boolean changeDetected = digestChanged(incrementalBuildHelper.getMojoStatusDirectory().toPath(),
+				digestOf(contractsDirectory.toPath(), inputFiles));
+		if (inputFiles.length == 0) {
 			// at least one input file must exist to consider changed/unchanged
 			// return true to skip incremental build and make visible no input file at all
 			return true;
 		}
 		return changeDetected;
+	}
+
+	/**
+	 * Digest of the names and the content of the input files, so that an added, a removed
+	 * and an edited file all count as a change.
+	 * @param directory the directory the input file paths are relative to
+	 * @param inputFiles the input file paths, in any order
+	 * @return the SHA-256 digest as a hex string
+	 * @throws MojoExecutionException when an input file cannot be read
+	 */
+	private static String digestOf(Path directory, String[] inputFiles) throws MojoExecutionException {
+		String[] sorted = inputFiles.clone();
+		Arrays.sort(sorted);
+		try {
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			for (String inputFile : sorted) {
+				digest.update(inputFile.getBytes(StandardCharsets.UTF_8));
+				digest.update((byte) 0);
+				digest.update(Files.readAllBytes(directory.resolve(inputFile)));
+			}
+			return HexFormat.of().formatHex(digest.digest());
+		}
+		catch (IOException | NoSuchAlgorithmException ex) {
+			throw new MojoExecutionException("Error computing the digest of the input files", ex);
+		}
+	}
+
+	private static boolean digestChanged(Path statusDirectory, String digest) throws MojoExecutionException {
+		Path digestFile = statusDirectory.resolve(INPUT_FILES_DIGEST_FILENAME);
+		try {
+			if (Files.exists(digestFile)
+					&& MessageDigest.isEqual(Files.readAllBytes(digestFile), digest.getBytes(StandardCharsets.UTF_8))) {
+				return false;
+			}
+			Files.writeString(digestFile, digest);
+			return true;
+		}
+		catch (IOException ex) {
+			throw new MojoExecutionException("Error storing the digest of the input files", ex);
+		}
 	}
 
 }
