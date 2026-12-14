@@ -16,14 +16,11 @@
 
 package sh.stubborn.contract.maven.verifier;
 
-import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 
 import org.apache.maven.execution.MavenSession;
-import org.apache.maven.model.Build;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
@@ -48,10 +45,8 @@ class ChangeDetectorTests {
 	@BeforeEach
 	void setUp(@TempDir Path directory) throws Exception {
 		this.contracts = Files.createDirectory(directory.resolve("contracts"));
-		Build build = new Build();
-		build.setDirectory(directory.resolve("target").toString());
 		MavenProject project = new MavenProject();
-		project.setBuild(build);
+		project.getBuild().setDirectory(directory.resolve("target").toString());
 		given(this.session.getCurrentProject()).willReturn(project);
 		given(this.session.getGoals()).willReturn(List.of("test"));
 		PluginDescriptor pluginDescriptor = new PluginDescriptor();
@@ -67,9 +62,9 @@ class ChangeDetectorTests {
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_goal_clean_was_called() throws MojoExecutionException {
-		given(this.session.getGoals()).willReturn(Arrays.asList("clean", "install"));
+		given(this.session.getGoals()).willReturn(List.of("clean", "install"));
 
-		then(ChangeDetector.inputFilesChangeDetected(new File("."), this.mojoExecution, this.session)).isTrue();
+		then(changeDetected()).isTrue();
 	}
 
 	@Test
