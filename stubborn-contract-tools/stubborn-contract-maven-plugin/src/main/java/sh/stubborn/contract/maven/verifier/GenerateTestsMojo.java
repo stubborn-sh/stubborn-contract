@@ -284,9 +284,8 @@ public class GenerateTestsMojo extends AbstractMojo {
 		getLog().info("Directory with contract is present at [" + contractsDirectory + "]");
 		throwExceptionWhenFailOnNoContracts(contractsDirectory, this.contractsRepositoryUrl);
 
-		// Registered on every run, also when nothing is regenerated: a build that
-		// stops seeing this source root recompiles the test module without the
-		// generated tests and deletes their classes.
+		// Registered on every run, even when nothing is regenerated: otherwise the
+		// generated tests drop out of the test build.
 		this.project.addTestCompileSourceRoot(this.generatedTestSourcesDir.getAbsolutePath());
 		Resource resource = new Resource();
 		resource.setDirectory(this.generatedTestResourcesDir.getAbsolutePath());
