@@ -18,12 +18,15 @@ package sh.stubborn.contract.maven.verifier;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
 import org.apache.maven.api.plugin.testing.Basedir;
 import org.apache.maven.api.plugin.testing.InjectMojo;
 import org.apache.maven.api.plugin.testing.MojoExtension;
+import org.apache.maven.model.Resource;
+import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +71,27 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 		then(filesEndingWith(targetDir.resolve(GENERATED_RESOURCES), "order_created_reader_schema.avsc")).hasSize(1);
 	}
 
+	@Test
+	@InjectMojo(goal = "generateTests", pom = "pom.xml")
+	@Basedir("src/test/projects/basic")
+	void shouldKeepGeneratedTestsInTheTestSourcesWhenNothingChanged(GenerateTestsMojo mojo) throws Exception {
+		Path targetDir = prepareTargetDir(mojo);
+		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", true);
+		RecordingLog log = new RecordingLog();
+		mojo.setLog(log);
+		mojo.execute();
+
+		// the next Maven invocation starts from a fresh project model
+		setupBuildPaths(mojo, targetDir);
+		mojo.execute();
+
+		then(log.messages).contains("Nothing to generate - all classes are up to date");
+		MavenProject project = (MavenProject) MojoExtension.getVariableValueFromObject(mojo, "project");
+		then(project.getTestCompileSourceRoots()).contains(targetDir.resolve(GENERATED_SOURCES).toString());
+		then(project.getTestResources()).extracting(Resource::getDirectory)
+			.contains(targetDir.resolve(GENERATED_RESOURCES).toString());
+	}
+
 	private Path prepareTargetDir(GenerateTestsMojo mojo) throws Exception {
 		Path targetDir = Path.of(MojoExtension.getBasedir()).resolve("target");
 		deleteDirectoryIfExists(targetDir);
@@ -85,6 +109,18 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 		try (Stream<Path> paths = Files.walk(directory)) {
 			return paths.filter((path) -> path.toString().endsWith(suffix)).toList();
 		}
+	}
+
+	private static final class RecordingLog extends SystemStreamLog {
+
+		private final List<String> messages = new ArrayList<>();
+
+		@Override
+		public void info(CharSequence content) {
+			this.messages.add(content.toString());
+			super.info(content);
+		}
+
 	}
 
 }

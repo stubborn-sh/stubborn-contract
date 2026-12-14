@@ -284,6 +284,15 @@ public class GenerateTestsMojo extends AbstractMojo {
 		getLog().info("Directory with contract is present at [" + contractsDirectory + "]");
 		throwExceptionWhenFailOnNoContracts(contractsDirectory, this.contractsRepositoryUrl);
 
+		// Registered on every run, also when nothing is regenerated: a build that
+		// stops seeing this source root recompiles the test module without the
+		// generated tests and deletes their classes.
+		this.project.addTestCompileSourceRoot(this.generatedTestSourcesDir.getAbsolutePath());
+		Resource resource = new Resource();
+		resource.setDirectory(this.generatedTestResourcesDir.getAbsolutePath());
+		this.project.addTestResource(resource);
+		getLog().info("Test Source directory: " + this.generatedTestSourcesDir.getAbsolutePath() + " added.");
+
 		if (this.incrementalContractTests
 				&& !ChangeDetector.inputFilesChangeDetected(contractsDirectory, this.mojoExecution, this.session)) {
 			getLog().info("Nothing to generate - all classes are up to date");
@@ -291,12 +300,7 @@ public class GenerateTestsMojo extends AbstractMojo {
 		}
 
 		setupConfig(config, contractsDirectory);
-		this.project.addTestCompileSourceRoot(this.generatedTestSourcesDir.getAbsolutePath());
-		Resource resource = new Resource();
-		resource.setDirectory(this.generatedTestResourcesDir.getAbsolutePath());
-		this.project.addTestResource(resource);
 		if (getLog().isInfoEnabled()) {
-			getLog().info("Test Source directory: " + this.generatedTestSourcesDir.getAbsolutePath() + " added.");
 			getLog().info("Using [" + config.getBaseClassForTests() + "] as base class for test classes, ["
 					+ config.getBasePackageForTests() + "] as base " + "package for tests, ["
 					+ config.getPackageWithBaseClasses() + "] as package with " + "base classes, base class mappings "
