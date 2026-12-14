@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.BDDAssertions.then;
+import static org.assertj.core.api.BDDAssertions.thenThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -112,6 +113,34 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 
 		List<Path> generatedJava = filesEndingWith(targetDir.resolve(GENERATED_SOURCES), ".java");
 		then(Files.readString(generatedJava.get(0))).contains("/users/jane").doesNotContain("/users/john");
+	}
+
+	@Test
+	@InjectMojo(goal = "generateTests", pom = "pom.xml")
+	@Basedir("src/test/projects/basic")
+	void shouldRegenerateTestsWhenTheGenerationFailedOnTheSameContracts(GenerateTestsMojo mojo, @TempDir Path contracts)
+			throws Exception {
+		Path targetDir = prepareTargetDir(mojo);
+		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", true);
+		Files.writeString(contracts.resolve("in-progress.yml"), """
+				inProgress: true
+				request:
+				  method: GET
+				  url: /users/john
+				response:
+				  status: 200
+				""");
+		MojoExtension.setVariableValueToObject(mojo, "contractsDirectory", contracts.toFile());
+		thenThrownBy(mojo::execute).hasMessageContaining("In progress contracts found");
+
+		// the contracts stay the same, the build is fixed by the plugin configuration
+		MojoExtension.setVariableValueToObject(mojo, "failOnInProgress", false);
+		setupBuildPaths(mojo, targetDir);
+		mojo.execute();
+
+		Path generatedSources = targetDir.resolve(GENERATED_SOURCES);
+		then(Files.exists(generatedSources)).isTrue();
+		then(filesEndingWith(generatedSources, ".java")).isNotEmpty();
 	}
 
 	private Path prepareTargetDir(GenerateTestsMojo mojo) throws Exception {

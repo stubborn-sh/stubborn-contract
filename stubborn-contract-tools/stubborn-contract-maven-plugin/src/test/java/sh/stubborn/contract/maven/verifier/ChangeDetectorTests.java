@@ -56,73 +56,120 @@ class ChangeDetectorTests {
 		mojoDescriptor.setGoal("generateTests");
 		given(this.mojoExecution.getMojoDescriptor()).willReturn(mojoDescriptor);
 		given(this.mojoExecution.getExecutionId()).willReturn("default");
-		Files.writeString(this.contracts.resolve("first.yml"), "first");
-		Files.writeString(this.contracts.resolve("second.yml"), "second");
+		writeContracts();
 	}
 
 	@Test
-	void should_mark_that_input_files_have_changed_when_goal_clean_was_called() throws MojoExecutionException {
+	void should_mark_that_input_files_have_changed_when_goal_clean_was_called() throws Exception {
+		successfulRun();
 		given(this.session.getGoals()).willReturn(List.of("clean", "install"));
 
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
+	}
+
+	@Test
+	void should_mark_that_input_files_have_changed_and_record_nothing_when_not_incremental() throws Exception {
+		ChangeDetector notIncremental = new ChangeDetector(false, this.contracts.toFile(), this.mojoExecution,
+				this.session);
+		notIncremental.markUpToDate();
+
+		then(notIncremental.changeDetected()).isTrue();
+		then(changeDetector().changeDetected()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_on_the_first_run() throws Exception {
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_not_changed_when_run_again() throws Exception {
-		changeDetected();
+		successfulRun();
 
-		then(changeDetected()).isFalse();
+		then(successfulRun()).isFalse();
+	}
+
+	@Test
+	void should_keep_reporting_a_change_until_the_run_is_marked_up_to_date() throws Exception {
+		then(changeDetector().changeDetected()).isTrue();
+		then(changeDetector().changeDetected()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_a_file_was_edited() throws Exception {
-		changeDetected();
+		successfulRun();
 		Files.writeString(this.contracts.resolve("first.yml"), "edited");
 
-		then(changeDetected()).isTrue();
-		then(changeDetected()).isFalse();
+		then(successfulRun()).isTrue();
+		then(successfulRun()).isFalse();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_a_file_was_added() throws Exception {
-		changeDetected();
+		successfulRun();
 		Files.writeString(this.contracts.resolve("third.yml"), "third");
 
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_a_file_was_removed() throws Exception {
-		changeDetected();
+		successfulRun();
 		Files.delete(this.contracts.resolve("second.yml"));
 
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_a_file_was_renamed() throws Exception {
-		changeDetected();
+		successfulRun();
 		Files.move(this.contracts.resolve("second.yml"), this.contracts.resolve("renamed.yml"));
 
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
 	}
 
 	@Test
 	void should_mark_that_input_files_have_changed_when_there_are_no_input_files() throws Exception {
-		Files.delete(this.contracts.resolve("first.yml"));
-		Files.delete(this.contracts.resolve("second.yml"));
-		changeDetected();
+		successfulRun();
+		deleteContracts();
 
-		then(changeDetected()).isTrue();
+		then(successfulRun()).isTrue();
+		then(successfulRun()).isTrue();
 	}
 
-	private boolean changeDetected() throws MojoExecutionException {
-		return ChangeDetector.inputFilesChangeDetected(this.contracts.toFile(), this.mojoExecution, this.session);
+	@Test
+	void should_mark_that_input_files_have_changed_when_they_come_back_after_a_run_without_input_files()
+			throws Exception {
+		successfulRun();
+		deleteContracts();
+		successfulRun();
+		writeContracts();
+
+		then(successfulRun()).isTrue();
+	}
+
+	private ChangeDetector changeDetector() throws MojoExecutionException {
+		return new ChangeDetector(true, this.contracts.toFile(), this.mojoExecution, this.session);
+	}
+
+	/**
+	 * A run whose generation succeeded.
+	 * @return whether the input files had changed
+	 */
+	private boolean successfulRun() throws MojoExecutionException {
+		ChangeDetector changeDetector = changeDetector();
+		changeDetector.markUpToDate();
+		return changeDetector.changeDetected();
+	}
+
+	private void writeContracts() throws Exception {
+		Files.writeString(this.contracts.resolve("first.yml"), "first");
+		Files.writeString(this.contracts.resolve("second.yml"), "second");
+	}
+
+	private void deleteContracts() throws Exception {
+		Files.delete(this.contracts.resolve("first.yml"));
+		Files.delete(this.contracts.resolve("second.yml"));
 	}
 
 }
