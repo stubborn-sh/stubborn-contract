@@ -24,10 +24,14 @@ import java.util.stream.Stream;
 import org.apache.maven.api.plugin.testing.Basedir;
 import org.apache.maven.api.plugin.testing.InjectMojo;
 import org.apache.maven.api.plugin.testing.MojoExtension;
+import org.apache.maven.model.Resource;
+import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.BDDAssertions.then;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 
@@ -66,6 +70,27 @@ class GenerateTestsMojoIntegrationTests extends AbstractMojoIntegrationTests {
 			.contains("readWith(fileToBytes(this, \"order_created_reader_schema.avsc\"))")
 			.doesNotContain("assertThatJson");
 		then(filesEndingWith(targetDir.resolve(GENERATED_RESOURCES), "order_created_reader_schema.avsc")).hasSize(1);
+	}
+
+	@Test
+	@InjectMojo(goal = "generateTests", pom = "pom.xml")
+	@Basedir("src/test/projects/basic")
+	void shouldKeepGeneratedTestsInTheTestSourcesWhenNothingChanged(GenerateTestsMojo mojo) throws Exception {
+		Path targetDir = prepareTargetDir(mojo);
+		MojoExtension.setVariableValueToObject(mojo, "incrementalContractTests", true);
+		Log log = mock(Log.class);
+		mojo.setLog(log);
+		mojo.execute();
+
+		// the next Maven invocation starts from a fresh project model
+		setupBuildPaths(mojo, targetDir);
+		mojo.execute();
+
+		verify(log).info("Nothing to generate - all classes are up to date");
+		MavenProject project = (MavenProject) MojoExtension.getVariableValueFromObject(mojo, "project");
+		then(project.getTestCompileSourceRoots()).contains(targetDir.resolve(GENERATED_SOURCES).toString());
+		then(project.getTestResources()).extracting(Resource::getDirectory)
+			.contains(targetDir.resolve(GENERATED_RESOURCES).toString());
 	}
 
 	private Path prepareTargetDir(GenerateTestsMojo mojo) throws Exception {
