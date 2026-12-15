@@ -187,8 +187,9 @@ public class ConvertMojo extends AbstractMojo {
 	private boolean failOnNoContracts;
 
 	/**
-	 * If set to true then stubs are created only when contracts have changed since last
-	 * build.
+	 * If set to true then stubs are created only when the contracts, the plugin
+	 * configuration or the plugin version have changed since the last successful build,
+	 * or when the stubs are missing.
 	 */
 	@Parameter(property = "incrementalContractStubs", defaultValue = "true")
 	private boolean incrementalContractStubs = true;
@@ -218,14 +219,14 @@ public class ConvertMojo extends AbstractMojo {
 		AetherStubDownloader.setRepositorySystemSessionFromMaven(this.repoSession);
 		File contractsDirectory = contractSubfolderIfPresent(locationOfContracts(config));
 
-		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractStubs, contractsDirectory,
+		File contractsDslDir = contractsDslDir(contractsDirectory);
+		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractStubs, contractsDslDir, stubsRoot(),
 				this.mojoExecution, this.session);
 		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - all stubs are up to date");
 			return;
 		}
 
-		File contractsDslDir = contractsDslDir(contractsDirectory);
 		LeftOverPrevention leftOverPrevention = new LeftOverPrevention(this.stubsDirectory, this.mojoExecution,
 				this.session);
 
@@ -296,6 +297,10 @@ public class ConvertMojo extends AbstractMojo {
 				this.contractsRepositoryPassword, this.contractsRepositoryProxyHost, this.contractsRepositoryProxyPort,
 				this.deleteStubsAfterTest, this.contractsProperties, this.failOnNoContracts)
 			.downloadAndUnpackContractsIfRequired(config, this.contractsDirectory);
+	}
+
+	private File stubsRoot() {
+		return isInsideProject() ? this.stubsDirectory : this.destination;
 	}
 
 	private File stubsOutputDir(String rootPath) {
