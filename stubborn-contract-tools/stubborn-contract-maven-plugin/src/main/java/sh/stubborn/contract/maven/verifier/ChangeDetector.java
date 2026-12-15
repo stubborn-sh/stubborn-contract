@@ -62,23 +62,28 @@ final class ChangeDetector {
 	 */
 	ChangeDetector(boolean incremental, File inputDirectory, MojoExecution mojoExecution, MavenSession session)
 			throws MojoExecutionException {
-		if (!incremental || session.getGoals().contains("clean")) {
+		if (!incremental) {
 			this.recording = null;
 			this.changeDetected = true;
 			return;
 		}
 		IncrementalBuildHelper incrementalBuildHelper = new IncrementalBuildHelper(mojoExecution, session);
 
-		DirectoryScanner scanner = incrementalBuildHelper.getDirectoryScanner();
-		scanner.setBasedir(inputDirectory);
-		scanner.scan();
-		String[] inputFiles = scanner.getIncludedFiles();
+		String[] inputFiles = new String[0];
+		if (inputDirectory.isDirectory()) {
+			DirectoryScanner scanner = incrementalBuildHelper.getDirectoryScanner();
+			scanner.setBasedir(inputDirectory);
+			scanner.scan();
+			inputFiles = scanner.getIncludedFiles();
+		}
 		Path digestFile = incrementalBuildHelper.getMojoStatusDirectory().toPath().resolve(INPUT_FILES_DIGEST_FILENAME);
 		String digest = digestOf(inputDirectory.toPath(), inputFiles);
+		// recorded after a clean run too, so that the next run does not generate again
 		this.recording = new Recording(digestFile, digest);
 		// at least one input file must exist to consider changed/unchanged
 		// return true to skip incremental build and make visible no input file at all
-		this.changeDetected = inputFiles.length == 0 || !isRecorded(digestFile, digest);
+		this.changeDetected = session.getGoals().contains("clean") || inputFiles.length == 0
+				|| !isRecorded(digestFile, digest);
 	}
 
 	boolean changeDetected() {

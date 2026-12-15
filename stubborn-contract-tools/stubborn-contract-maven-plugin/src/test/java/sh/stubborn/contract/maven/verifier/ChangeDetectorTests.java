@@ -68,6 +68,25 @@ class ChangeDetectorTests {
 	}
 
 	@Test
+	void should_mark_that_input_files_have_not_changed_after_a_run_with_goal_clean() throws Exception {
+		given(this.session.getGoals()).willReturn(List.of("clean", "install"));
+		successfulRun();
+		given(this.session.getGoals()).willReturn(List.of("install"));
+
+		then(successfulRun()).isFalse();
+	}
+
+	@Test
+	void should_mark_that_input_files_have_changed_when_the_input_directory_is_missing() throws Exception {
+		deleteContracts();
+		Files.delete(this.contracts);
+
+		then(successfulRun()).isTrue();
+		given(this.session.getGoals()).willReturn(List.of("clean", "install"));
+		then(successfulRun()).isTrue();
+	}
+
+	@Test
 	void should_mark_that_input_files_have_changed_and_record_nothing_when_not_incremental() throws Exception {
 		ChangeDetector notIncremental = new ChangeDetector(false, this.contracts.toFile(), this.mojoExecution,
 				this.session);
