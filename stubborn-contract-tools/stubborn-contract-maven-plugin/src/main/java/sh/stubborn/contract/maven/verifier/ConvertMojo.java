@@ -218,8 +218,9 @@ public class ConvertMojo extends AbstractMojo {
 		AetherStubDownloader.setRepositorySystemSessionFromMaven(this.repoSession);
 		File contractsDirectory = contractSubfolderIfPresent(locationOfContracts(config));
 
-		if (this.incrementalContractStubs
-				&& !ChangeDetector.inputFilesChangeDetected(contractsDirectory, this.mojoExecution, this.session)) {
+		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractStubs, contractsDirectory,
+				this.mojoExecution, this.session);
+		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - all stubs are up to date");
 			return;
 		}
@@ -241,6 +242,7 @@ public class ConvertMojo extends AbstractMojo {
 				config.isExcludeBuildFolders());
 		converter.processFiles();
 		leftOverPrevention.deleteLeftOvers();
+		changeDetector.markUpToDate();
 	}
 
 	private void convertBackedUpDslsToYaml(String rootPath, ContractVerifierConfigProperties config,

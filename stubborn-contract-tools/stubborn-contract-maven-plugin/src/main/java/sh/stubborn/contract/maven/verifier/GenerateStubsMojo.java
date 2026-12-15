@@ -124,12 +124,14 @@ public class GenerateStubsMojo extends AbstractMojo {
 					+ "] .\nPlease make sure that stubborn-contract:convert was invoked");
 		}
 		File stubsJarFile = getStubJarDestFile();
-		if (this.incrementalContractStubsJar
-				&& !ChangeDetector.inputFilesChangeDetected(this.stubsDirectory, this.mojoExecution, this.session)) {
+		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractStubsJar, this.stubsDirectory,
+				this.mojoExecution, this.session);
+		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - stubs jar is up to date");
 		}
 		else {
 			fillStubJar(this.stubsDirectory, stubsJarFile);
+			changeDetector.markUpToDate();
 		}
 		this.projectHelper.attachArtifact(this.project, "jar", this.classifier, stubsJarFile);
 	}

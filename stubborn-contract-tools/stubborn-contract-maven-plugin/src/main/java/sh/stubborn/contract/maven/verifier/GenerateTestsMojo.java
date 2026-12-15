@@ -302,8 +302,9 @@ public class GenerateTestsMojo extends AbstractMojo {
 		this.project.addTestResource(resource);
 		getLog().info("Test Source directory: " + this.generatedTestSourcesDir.getAbsolutePath() + " added.");
 
-		if (this.incrementalContractTests
-				&& !ChangeDetector.inputFilesChangeDetected(contractsDirectory, this.mojoExecution, this.session)) {
+		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractTests, contractsDirectory,
+				this.mojoExecution, this.session);
+		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - all classes are up to date");
 			return;
 		}
@@ -322,6 +323,7 @@ public class GenerateTestsMojo extends AbstractMojo {
 			int generatedClasses = generator.generate();
 			getLog().info("Generated " + generatedClasses + " test classes.");
 			leftOverPrevention.deleteLeftOvers();
+			changeDetector.markUpToDate();
 		}
 		catch (ContractVerifierException ex) {
 			throw new MojoExecutionException(
