@@ -145,4 +145,14 @@ class ContractVerifierConfigPropertiesMutationTests {
 		assertThat(props.isFailOnInProgress()).isFalse();
 	}
 
+	@Test
+	void run_in_progress_tests_is_off_by_default_and_round_trips() {
+		ContractVerifierConfigProperties props = new ContractVerifierConfigProperties();
+		assertThat(props.isRunInProgressTests()).isFalse();
+		props.setRunInProgressTests(true);
+		assertThat(props.isRunInProgressTests()).isTrue();
+		props.setRunInProgressTests(false);
+		assertThat(props.isRunInProgressTests()).isFalse();
+	}
+
 }

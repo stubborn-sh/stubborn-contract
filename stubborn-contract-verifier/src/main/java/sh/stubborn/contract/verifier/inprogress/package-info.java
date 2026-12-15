@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-package sh.stubborn.contract.verifier.builder;
-
-interface MethodAnnotations extends MethodVisitor<MethodAnnotations> {
-
-}
+/**
+ * Lets a test generated from an in progress contract run without failing the build: a
+ * failure is reported as aborted or skipped, with the original failure as its cause.
+ */
+package sh.stubborn.contract.verifier.inprogress;

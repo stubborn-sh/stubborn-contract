@@ -141,9 +141,8 @@ deliberate, reviewed golden update.
 - Java (JUnit5, TestNG) × (MockMvc, Explicit) HTTP contracts render through the
   model + `JavaPoetTestRenderer`, guarded by `ModelBasedScaffoldParityTests`.
 - Spock is still 100% legacy.
-- `SingleMethodBuilder` and the visitor tree are still **live** on the model path
-  via `LegacyMethodBodyExtractor`, `ResponseBodyLineProducer`, `ClassBodyBuilder`,
-  and `MethodMetadataBuilder`, so they cannot be deleted yet.
+- `SingleMethodBuilder` and its given/when/then visitors are still **live** on the
+  model path via `LegacyMethodBodyExtractor`, so they cannot be deleted yet.
 - `ModelBuilder`'s import harvest still invokes the full legacy `JavaTestGenerator`
   once, purely to collect the import set — a remaining coupling to legacy code.
 

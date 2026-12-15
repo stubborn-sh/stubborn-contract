@@ -16,36 +16,34 @@
 
 package sh.stubborn.contract.verifier.builder;
 
-import java.util.Arrays;
-
 import sh.stubborn.contract.verifier.config.TestFramework;
-import sh.stubborn.contract.verifier.file.SingleContractMetadata;
 
-class JUnit5IgnoreMethodAnnotation implements MethodAnnotations {
+class InProgressImports implements Imports {
 
 	private final BlockBuilder blockBuilder;
 
 	private final GeneratedClassMetaData generatedClassMetaData;
 
-	private static final String[] ANNOTATIONS = { "@Disabled" };
-
-	JUnit5IgnoreMethodAnnotation(BlockBuilder blockBuilder, GeneratedClassMetaData generatedClassMetaData) {
+	InProgressImports(BlockBuilder blockBuilder, GeneratedClassMetaData generatedClassMetaData) {
 		this.blockBuilder = blockBuilder;
 		this.generatedClassMetaData = generatedClassMetaData;
 	}
 
 	@Override
-	public MethodVisitor<MethodAnnotations> apply(SingleContractMetadata singleContractMetadata) {
-		Arrays.stream(ANNOTATIONS).forEach(this.blockBuilder::addIndented);
+	public Imports call() {
+		TestFramework framework = this.generatedClassMetaData.configProperties.getTestFramework();
+		if (framework == TestFramework.TESTNG) {
+			this.blockBuilder.addLineWithEnding("import " + InProgressPolicy.TESTNG_LISTENERS_ANNOTATION);
+			this.blockBuilder.addLineWithEnding("import " + InProgressPolicy.TESTNG_IN_PROGRESS_LISTENER);
+		}
+		this.blockBuilder.addLineWithEnding("import " + InProgressPolicy.annotation(framework));
 		return this;
 	}
 
 	@Override
-	public boolean accept(SingleContractMetadata singleContractMetadata) {
-		return this.generatedClassMetaData.configProperties.getTestFramework() == TestFramework.JUNIT5
-				&& (singleContractMetadata.getContractMetadata().isIgnored()
-						|| singleContractMetadata.getContract().isIgnored()
-						|| singleContractMetadata.getContract().isInProgress());
+	public boolean accept() {
+		return InProgressPolicy.isAnyRunning(this.generatedClassMetaData.listOfFiles,
+				this.generatedClassMetaData.configProperties);
 	}
 
 }

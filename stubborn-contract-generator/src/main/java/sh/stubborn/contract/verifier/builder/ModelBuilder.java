@@ -103,6 +103,12 @@ class ModelBuilder {
 						"MethodOrderer.MethodName.class"));
 			}
 		}
+		if (framework == TestFramework.TESTNG && InProgressPolicy.isAnyRunning(listOfFiles, properties)) {
+			// TestNG has no annotation-driven extension: the class registers the listener
+			// that turns a failure of an @InProgress test into a skip.
+			classAnnotations
+				.add(new AnnotationModel(InProgressPolicy.TESTNG_LISTENERS_ANNOTATION, "InProgressListener.class"));
+		}
 
 		TestMode mode = properties.getTestMode();
 		List<TestMethodModel> methods = new ArrayList<>();
@@ -155,28 +161,36 @@ class ModelBuilder {
 
 	private TestMethodModel methodModel(SingleContractMetadata scm, TestFramework framework,
 			GeneratedClassMetaData meta, TestMode mode) {
-		boolean ignored = isIgnored(scm);
+		boolean disabled = InProgressPolicy.isDisabled(scm, meta.configProperties);
+		boolean running = InProgressPolicy.isRunning(scm, meta.configProperties);
 		if (framework == TestFramework.SPOCK) {
-			// Spock has no @Test; an ignored/in-progress contract carries @Ignore
-			// (spock.lang), nothing otherwise (mirrors SpockIgnoreMethodAnnotation). The
-			// body is emitted verbatim from the legacy Groovy pipeline — the structured
+			// The body is emitted verbatim from the legacy Groovy pipeline: the
+			// structured
 			// request/response model targets the Java idiom only.
-			List<AnnotationModel> spockAnnotations = ignored ? List.of(AnnotationModel.marker(SPOCK_IGNORE))
-					: List.of();
+			List<AnnotationModel> spockAnnotations = new ArrayList<>();
+			if (disabled) {
+				spockAnnotations.add(AnnotationModel.marker(SPOCK_IGNORE));
+			}
+			else if (running) {
+				spockAnnotations.add(AnnotationModel.marker(InProgressPolicy.annotation(framework)));
+			}
 			return new TestMethodModel(this.nameProvider.methodName(scm), spockAnnotations,
 					this.bodyExtractor.bodyLines(meta, scm), null, null);
 		}
 		List<AnnotationModel> annotations = new ArrayList<>();
 		if (framework == TestFramework.TESTNG) {
 			// TestNG disables via a named member on @Test, not a separate annotation.
-			annotations.add(ignored ? AnnotationModel.member(TESTNG_TEST, "enabled", "false")
+			annotations.add(disabled ? AnnotationModel.member(TESTNG_TEST, "enabled", "false")
 					: AnnotationModel.marker(TESTNG_TEST));
 		}
 		else {
 			annotations.add(AnnotationModel.marker(JUNIT_JUPITER_TEST));
-			if (ignored) {
+			if (disabled) {
 				annotations.add(AnnotationModel.marker(JUNIT_JUPITER_DISABLED));
 			}
+		}
+		if (running) {
+			annotations.add(AnnotationModel.marker(InProgressPolicy.annotation(framework)));
 		}
 		// Layered structured gate. When the request portion is eligible, emit it from the
 		// model. When the response status/header assertions are also eligible, emit them
@@ -196,13 +210,6 @@ class ModelBuilder {
 			bodyLines = this.bodyExtractor.bodyLines(meta, scm);
 		}
 		return new TestMethodModel(this.nameProvider.methodName(scm), annotations, bodyLines, request, response);
-	}
-
-	// Mirrors JUnit5IgnoreMethodAnnotation#accept: a contract is treated as ignored when
-	// the contract or its metadata is ignored, or the contract is in progress.
-	private boolean isIgnored(SingleContractMetadata scm) {
-		return scm.getContractMetadata().isIgnored() || scm.getContract().isIgnored()
-				|| scm.getContract().isInProgress();
 	}
 
 	// Mirrors JUnit5OrderClassAnnotation#accept.

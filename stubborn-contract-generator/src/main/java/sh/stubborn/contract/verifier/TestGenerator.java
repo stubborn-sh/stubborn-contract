@@ -37,6 +37,7 @@ import sh.stubborn.contract.spec.ContractVerifierException;
 import sh.stubborn.contract.verifier.builder.ModelBasedTestGenerator;
 import sh.stubborn.contract.verifier.builder.SingleTestGenerator;
 import sh.stubborn.contract.verifier.config.ContractVerifierConfigProperties;
+import sh.stubborn.contract.verifier.config.TestFramework;
 import sh.stubborn.contract.verifier.file.ContractFileScanner;
 import sh.stubborn.contract.verifier.file.ContractMetadata;
 import sh.stubborn.contract.verifier.util.NamesUtil;
@@ -158,6 +159,15 @@ public class TestGenerator {
 				.collect(Collectors.joining(","));
 			throw new IllegalStateException("In progress contracts found in paths [" + inProgressContractsPaths
 					+ "] and the switch [failOnInProgress] is set to [true]. Either unmark those contracts as in progress, or set the switch to [false].");
+		}
+		TestFramework framework = this.configProperties.getTestFramework();
+		if (!inProgress.isEmpty() && this.configProperties.isRunInProgressTests()
+				&& framework == TestFramework.CUSTOM) {
+			// A CUSTOM framework has no InProgress annotation to turn a failure into an
+			// aborted test.
+			throw new IllegalStateException("The switch [runInProgressTests] is set to [true], which is not supported "
+					+ "for the test framework [" + framework
+					+ "]. Use JUNIT5, TESTNG or SPOCK, or set the switch to [false].");
 		}
 		processAll(contracts, basePackageName);
 	}

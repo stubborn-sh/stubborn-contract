@@ -74,6 +74,7 @@ final class ClassScaffoldProducer {
 		imports.add(new TestNGImports(bb, this.metaData));
 		imports.add(new SpockImports(bb, this.metaData));
 		imports.add(new SpockIgnoreImports(bb, this.metaData));
+		imports.add(new InProgressImports(bb, this.metaData));
 		imports.add(new SpockOrderImports(bb, this.metaData));
 		imports.add(new XmlImports(bb, this.metaData));
 		imports.add(new MessagingImports(bb, this.metaData));

@@ -70,8 +70,8 @@ public class YamlContract {
 	public boolean ignored;
 
 	/**
-	 * Mark as in-progress; generates a skipped/{@code @Disabled} test, the stub is still
-	 * usable.
+	 * Mark as in-progress; generates a disabled test, or one that runs without failing
+	 * the build when {@code runInProgressTests} is set. The stub is still usable.
 	 */
 	public boolean inProgress;
 

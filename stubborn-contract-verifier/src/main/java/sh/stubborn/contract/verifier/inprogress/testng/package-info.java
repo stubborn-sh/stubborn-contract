@@ -14,22 +14,7 @@
  * limitations under the License.
  */
 
-package sh.stubborn.contract.verifier.builder;
-
-import sh.stubborn.contract.verifier.file.SingleContractMetadata;
-
-interface MethodPreProcessor extends MethodVisitor<MethodPreProcessor> {
-
-	@Override
-	default MethodVisitor<MethodPreProcessor> apply(SingleContractMetadata singleContractMetadata) {
-		return this;
-	}
-
-	/**
-	 * @return {@code true} if method should be processed
-	 */
-	default boolean shouldContinue() {
-		return true;
-	}
-
-}
+/**
+ * TestNG support for running in progress contract tests.
+ */
+package sh.stubborn.contract.verifier.inprogress.testng;

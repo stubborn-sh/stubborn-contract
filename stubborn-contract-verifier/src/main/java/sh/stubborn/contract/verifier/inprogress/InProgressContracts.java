@@ -14,25 +14,27 @@
  * limitations under the License.
  */
 
-package sh.stubborn.contract.verifier.builder;
-
-import sh.stubborn.contract.verifier.file.SingleContractMetadata;
+package sh.stubborn.contract.verifier.inprogress;
 
 /**
- * Describes metadata of a single method.
+ * Shared by the JUnit 5, TestNG and Spock support, so a contract that is not met yet is
+ * reported the same way whatever the test framework.
  *
- * @author Marcin Grzejszczak
- * @since 1.0.0
+ * @author Jakub Havlik
+ * @since 0.2.6
  */
-interface MethodMetadata extends Acceptor {
+public final class InProgressContracts {
 
-	// validate_foo()
-	MethodMetadata name(SingleContractMetadata metadata);
+	private InProgressContracts() {
+	}
 
-	// public
-	MethodMetadata modifier();
-
-	// void
-	MethodMetadata returnType();
+	/**
+	 * The reason an in progress test reports when its contract is not met yet.
+	 * @param testName the name of the generated test method or feature
+	 * @return the reason, naming the test
+	 */
+	public static String notMetYet(String testName) {
+		return "In progress contract [" + testName + "] is not met yet";
+	}
 
 }
