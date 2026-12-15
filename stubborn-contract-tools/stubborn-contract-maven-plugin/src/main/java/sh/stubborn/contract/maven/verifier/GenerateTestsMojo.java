@@ -254,8 +254,9 @@ public class GenerateTestsMojo extends AbstractMojo {
 	private boolean runInProgressTests;
 
 	/**
-	 * If set to true then tests are created only when contracts have changed since last
-	 * build.
+	 * If set to true then tests are created only when the contracts, the plugin
+	 * configuration or the plugin version have changed since the last successful build,
+	 * or when the generated tests are missing.
 	 */
 	@Parameter(property = "incrementalContractTests", defaultValue = "true")
 	private boolean incrementalContractTests = true;
@@ -303,7 +304,7 @@ public class GenerateTestsMojo extends AbstractMojo {
 		getLog().info("Test Source directory: " + this.generatedTestSourcesDir.getAbsolutePath() + " added.");
 
 		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractTests, contractsDirectory,
-				this.mojoExecution, this.session);
+				this.generatedTestSourcesDir, this.mojoExecution, this.session);
 		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - all classes are up to date");
 			return;

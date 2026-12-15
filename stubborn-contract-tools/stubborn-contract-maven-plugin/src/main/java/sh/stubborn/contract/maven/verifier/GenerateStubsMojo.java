@@ -89,8 +89,9 @@ public class GenerateStubsMojo extends AbstractMojo {
 	private String classifier;
 
 	/**
-	 * If set to true then stubs jar is created only when stubs have changed since last
-	 * build.
+	 * If set to true then stubs jar is created only when the stubs, the plugin
+	 * configuration or the plugin version have changed since the last successful build,
+	 * or when the jar is missing.
 	 */
 	@Parameter(property = "incrementalContractStubsJar", defaultValue = "true")
 	private boolean incrementalContractStubsJar = true;
@@ -125,7 +126,7 @@ public class GenerateStubsMojo extends AbstractMojo {
 		}
 		File stubsJarFile = getStubJarDestFile();
 		ChangeDetector changeDetector = new ChangeDetector(this.incrementalContractStubsJar, this.stubsDirectory,
-				this.mojoExecution, this.session);
+				stubsJarFile, this.mojoExecution, this.session);
 		if (!changeDetector.changeDetected()) {
 			getLog().info("Nothing to generate - stubs jar is up to date");
 		}

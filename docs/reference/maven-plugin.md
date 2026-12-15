@@ -181,9 +181,9 @@ To change the default configuration, you can add a `configuration` section to th
 - `failOnNoContracts`: When enabled, will throw an exception when no contracts were found. Defaults to `true`.
 - `failOnInProgress`: If set to `true`, then, if any contracts that are in progress are found, they break the build. Defaults to `true`.
 - `runInProgressTests`: If set to `true`, tests generated from in-progress contracts run instead of being disabled, and a failure is reported as an aborted (skipped) test instead of breaking the build. Supported for JUnit 5, TestNG and Spock. Defaults to `false`.
-- `incrementalContractTests`: When enabled, tests are created only when contracts have changed since last build. Defaults to `true`.
-- `incrementalContractStubs`: When enabled, stubs are created only when contracts have changed since last build. Defaults to `true`.
-- `incrementalContractStubsJar`: When enabled, stubs jar is created only when stubs have changed since last build. Defaults to `true`.
+- `incrementalContractTests`: When enabled, tests are created only when the contracts, the plugin configuration or the plugin version have changed since the last successful build, or when the generated tests are missing. Defaults to `true`.
+- `incrementalContractStubs`: When enabled, stubs are created only when the contracts, the plugin configuration or the plugin version have changed since the last successful build, or when the stubs are missing. Defaults to `true`.
+- `incrementalContractStubsJar`: When enabled, stubs jar is created only when the stubs, the plugin configuration or the plugin version have changed since the last successful build, or when the jar is missing. Defaults to `true`.
 - `httpPort`: HTTP port for the WireMock server that serves stubs.
 - `skip`: Set this to `true` to bypass the verifier execution.
 - `skipTestOnly`: Set this to `true` to bypass verifier test generation.

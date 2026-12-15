@@ -48,8 +48,8 @@ These are the key configuration properties for Stubborn Contract Verifier (Maven
 | `failOnNoContracts` | `true` | Throws an exception when no contracts are found |
 | `failOnInProgress` | `true` | Fails the build if any in-progress contracts are found |
 | `runInProgressTests` | `false` | Runs tests from in-progress contracts and reports failures as aborted instead of failing the build (JUnit 5, TestNG, Spock) |
-| `incrementalContractTests` | `true` | Only generate tests when contracts change |
-| `incrementalContractStubs` | `true` | Only generate stubs when contracts change |
+| `incrementalContractTests` | `true` | Only generate tests when contracts or the plugin configuration change |
+| `incrementalContractStubs` | `true` | Only generate stubs when contracts or the plugin configuration change |
 | `convertToYaml` | `false` | Converts all DSLs to YAML format |
 | `assertJsonSize` | `false` | Checks the size of JSON arrays in generated tests |
 | `assertAvroTypes` | `false` | A key in `contractsProperties`, not a parameter of its own. Reads the received Avro record with the contract's schema, under Schema Registry's resolution rules, for messaging contracts that declare `metadata.kafka.avro.schema` (see [Avro typed assertions](../howto/avro-typed-assertions)) |
