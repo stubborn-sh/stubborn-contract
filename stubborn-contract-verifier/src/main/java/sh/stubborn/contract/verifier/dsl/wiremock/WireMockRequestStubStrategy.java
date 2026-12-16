@@ -35,6 +35,7 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.extension.Parameters;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.matching.ContentPattern;
+import com.github.tomakehurst.wiremock.matching.MatchesXPathPattern;
 import com.github.tomakehurst.wiremock.matching.RequestPattern;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
@@ -197,19 +198,22 @@ class WireMockRequestStubStrategy extends BaseWireMockStubStrategy {
 		else if (this.contentType == ContentType.XML) {
 			Object originalBody = Objects
 				.requireNonNull(Optional.ofNullable(matchingStrategy).map(DslProperty::getClientValue).orElse(null));
+			Map<String, String> namespaces = bodyHasMatchingStrategy ? Map.of()
+					: XmlToXPathsConverter.namespaces(originalBody);
 			if (bodyHasMatchingStrategy) {
 				requestPattern.withRequestBody(convertToValuePattern(matchingStrategy));
 			}
 			else {
 				Object body = XmlToXPathsConverter.removeMatchingXPaths(originalBody, this.request.getBodyMatchers());
 				List<BodyMatcher> byEqualityMatchersFromXml = XmlToXPathsConverter.mapToMatchers(body);
-				byEqualityMatchersFromXml.forEach(
-						(bodyMatcher) -> addWireMockStubMatchingSection(bodyMatcher, requestPattern, originalBody));
+				byEqualityMatchersFromXml.forEach((bodyMatcher) -> addWireMockStubMatchingSection(bodyMatcher,
+						requestPattern, originalBody, namespaces));
 			}
 			Optional.ofNullable(this.request.getBodyMatchers())
 				.map(BodyMatchers::matchers)
-				.ifPresent((bodyMatchers) -> bodyMatchers.forEach(
-						(bodyMatcher) -> addWireMockStubMatchingSection(bodyMatcher, requestPattern, originalBody)));
+				.ifPresent((bodyMatchers) -> bodyMatchers
+					.forEach((bodyMatcher) -> addWireMockStubMatchingSection(bodyMatcher, requestPattern, originalBody,
+							namespaces)));
 		}
 		else if (containsPattern(this.request.getBody())) {
 			requestPattern.withRequestBody(convertToValuePattern(appendBodyRegexpMatchPattern(this.request.getBody())));
@@ -226,7 +230,7 @@ class WireMockRequestStubStrategy extends BaseWireMockStubStrategy {
 	}
 
 	private static void addWireMockStubMatchingSection(BodyMatcher matcher, RequestPatternBuilder requestPattern,
-			Object body) {
+			Object body, Map<String, String> namespaces) {
 		Set<MatchingType> matchingTypesUnsupportedForRequest = new HashSet<>(
 				Arrays.asList(MatchingType.NULL, MatchingType.COMMAND, MatchingType.TYPE));
 		if (!(matcher instanceof PathBodyMatcher)) {
@@ -244,9 +248,10 @@ class WireMockRequestStubStrategy extends BaseWireMockStubStrategy {
 			}
 		});
 		PathBodyMatcher pathMatcher = (PathBodyMatcher) matcher;
-		requestPattern
-			.withRequestBody(WireMock.matchingXPath(pathMatcher.path(), XPathBodyMatcherToWireMockValuePatternConverter
-				.mapToPattern(Objects.requireNonNull(pathMatcher.matchingType()), String.valueOf(retrievedValue))));
+		StringValuePattern valuePattern = XPathBodyMatcherToWireMockValuePatternConverter
+			.mapToPattern(Objects.requireNonNull(pathMatcher.matchingType()), String.valueOf(retrievedValue));
+		requestPattern.withRequestBody(namespaces.isEmpty() ? WireMock.matchingXPath(pathMatcher.path(), valuePattern)
+				: new MatchesXPathPattern(pathMatcher.path(), namespaces, valuePattern));
 	}
 
 	private boolean onlySizeAssertionsArePresent(JsonPaths values) {

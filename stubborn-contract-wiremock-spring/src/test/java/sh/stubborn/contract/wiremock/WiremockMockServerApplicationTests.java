@@ -319,6 +319,20 @@ public class WiremockMockServerApplicationTests {
 	}
 
 	@Test
+	public void postWithBodyMatchingXPathInDefaultNamespace() throws Exception {
+		WireMockRestServiceServer.with(this.restTemplate) //
+			.baseUrl("https://example.org") //
+			.stubs("classpath:/mappings/body-matches-xpath-with-namespaces.json")
+			.build();
+
+		assertThat(this.restTemplate
+			.exchange(RequestEntity.post(URI.create("https://example.org/body"))
+				.contentType(MediaType.APPLICATION_XML)
+				.body("<order xmlns='urn:orders'><id>1</id></order>"), String.class)
+			.getBody()).isEqualTo("Hello Body");
+	}
+
+	@Test
 	public void postWithRequestThatHasNonMatchingXPaths() throws Exception {
 		WireMockRestServiceServer.with(this.restTemplate) //
 			.baseUrl("https://example.org") //
