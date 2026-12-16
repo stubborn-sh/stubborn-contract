@@ -19,6 +19,7 @@ package sh.stubborn.contract.verifier.util.xml;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.TreeMap;
 
 import javax.xml.namespace.NamespaceContext;
 
@@ -58,6 +59,10 @@ public class DOMNamespaceContext implements NamespaceContext {
 
 	public Iterator<String> getPrefixes(String arg0) {
 		return this.namespaceMap.keySet().iterator();
+	}
+
+	Map<String, String> namespacesByPrefix() {
+		return new TreeMap<>(this.namespaceMap);
 	}
 
 	private void addNamespaces(Node element) {

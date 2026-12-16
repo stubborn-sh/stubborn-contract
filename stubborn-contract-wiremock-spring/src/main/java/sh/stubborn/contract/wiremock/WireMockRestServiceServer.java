@@ -261,7 +261,7 @@ public final class WireMockRestServiceServer {
 
 	private RequestMatcher xpath(MatchesXPathPattern pattern) {
 		try {
-			return MockRestRequestMatchers.xpath(pattern.getMatchesXPath()).exists();
+			return MockRestRequestMatchers.xpath(pattern.getMatchesXPath(), pattern.getXPathNamespaces()).exists();
 		}
 		catch (XPathExpressionException ex) {
 			throw new IllegalStateException(ex);
