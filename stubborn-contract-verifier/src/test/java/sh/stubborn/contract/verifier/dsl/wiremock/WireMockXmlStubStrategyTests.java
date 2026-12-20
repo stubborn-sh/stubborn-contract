@@ -19,6 +19,8 @@ package sh.stubborn.contract.verifier.dsl.wiremock;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import sh.stubborn.contract.spec.Contract;
 import sh.stubborn.contract.spec.internal.RegexPatterns;
 import sh.stubborn.contract.verifier.file.ContractMetadata;
@@ -58,6 +60,67 @@ class WireMockXmlStubStrategyTests implements WireMockStubVerifier {
 			.allSatisfy((pattern) -> assertThat(((StringValuePattern) pattern).match(sitemap).isExactMatch())
 				.as(pattern.toString())
 				.isTrue());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "<order xmlns='urn:orders'><id>1</id></order>",
+			"<envelope><order xmlns='urn:orders' status='new'><id>1</id></order></envelope>",
+			"<o:order xmlns:o='urn:orders'><o:id>1</o:id></o:order>",
+			"<o:order xmlns:o='urn:orders'><line xmlns='urn:lines'><id>1</id><o:sku>2</o:sku></line></o:order>",
+			"<order xmlns='urn:orders' xmlns:x='urn:x' x:status='new'><id>1</id></order>" })
+	void should_match_its_own_request_when_the_body_uses_namespaces(String body) {
+		StubMapping stub = stubReadFromJson(xmlRequestContract(body));
+
+		assertThat(matchesBody(stub, body)).as(stub.toString()).isTrue();
+		assertThat(matchesBody(stub, body.replace("urn:orders", "urn:other"))).as(stub.toString()).isFalse();
+		assertThat(matchesBody(stub, body.replace(">1<", ">9<"))).as(stub.toString()).isFalse();
+	}
+
+	@Test
+	void should_match_a_body_matcher_that_selects_by_namespace() {
+		String body = "<order xmlns='urn:orders'><id>1</id></order>";
+		Contract contract = xmlRequestContract(body);
+		contract.getRequest()
+			.bodyMatchers((m) -> m.xPath("/*[local-name()='order' and namespace-uri()='urn:orders']/*/text()",
+					m.byRegex("[0-9]")));
+
+		StubMapping stub = stubReadFromJson(contract);
+
+		assertThat(matchesBody(stub, body.replace(">1<", ">9<"))).as(stub.toString()).isTrue();
+		assertThat(matchesBody(stub, body.replace(">1<", ">x<"))).as(stub.toString()).isFalse();
+	}
+
+	@Test
+	void should_not_write_namespaces_for_a_body_without_any() {
+		StubMapping stub = stubReadFromJson(xmlRequestContract("<order><id>1</id></order>"));
+
+		assertThat(stub.toString()).doesNotContain("xPathNamespaces");
+	}
+
+	private Contract xmlRequestContract(String body) {
+		return Contract.make((c) -> {
+			c.request((r) -> {
+				r.method("POST");
+				r.urlPath("/orders");
+				r.body(body);
+				r.headers((h) -> h.contentType(h.applicationXml()));
+			});
+			c.response((r) -> r.status(r.OK()));
+		});
+	}
+
+	private StubMapping stubReadFromJson(Contract contract) {
+		StubMapping stub = new WireMockStubStrategy("Test", new ContractMetadata(null, false, 0, null, contract),
+				contract)
+			.toWireMockClientStub();
+		return StubMapping.buildFrom(stub.toString());
+	}
+
+	private boolean matchesBody(StubMapping stub, String body) {
+		return stub.getRequest()
+			.getBodyPatterns()
+			.stream()
+			.allMatch((pattern) -> ((StringValuePattern) pattern).match(body).isExactMatch());
 	}
 
 	@Test

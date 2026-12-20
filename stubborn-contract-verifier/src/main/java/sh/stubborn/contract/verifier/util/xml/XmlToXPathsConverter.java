@@ -65,6 +65,8 @@ import sh.stubborn.contract.spec.internal.PathBodyMatcher;
  */
 public class XmlToXPathsConverter {
 
+	private static final String DEFAULT_NAMESPACE_PREFIX = "defaultNs";
+
 	private XmlToXPathsConverter() {
 	}
 
@@ -202,6 +204,50 @@ public class XmlToXPathsConverter {
 		catch (TransformerException ex) {
 			throw sneakyThrow(ex);
 		}
+	}
+
+	/**
+	 * Returns the namespaces an XPath engine needs to evaluate the XPaths of
+	 * {@link #mapToMatchers(Object)} against the given XML. WireMock only parses a
+	 * request body with namespace support when a stub lists at least one namespace, so a
+	 * body that declares nothing but default namespaces yields one of those under a
+	 * made-up prefix.
+	 * @param xml the XML body
+	 * @return namespace URIs by prefix, empty when the XML uses no namespaces
+	 */
+	public static Map<String, String> namespaces(Object xml) {
+		try {
+			DocumentBuilderFactory builderFactory = DocumentBuilderFactory.newInstance();
+			// Reject DOCTYPE declarations outright, which prevents XML external entity
+			// (XXE) attacks since external entities require a DTD.
+			builderFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			builderFactory.setNamespaceAware(true);
+			Document parsedXml = builderFactory.newDocumentBuilder()
+				.parse(new InputSource(new StringReader(xml.toString())));
+			Map<String, String> namespaces = new DOMNamespaceContext(parsedXml.getDocumentElement())
+				.namespacesByPrefix();
+			if (namespaces.isEmpty()) {
+				String defaultNamespace = firstDefaultNamespace(parsedXml);
+				if (defaultNamespace != null) {
+					namespaces.put(DEFAULT_NAMESPACE_PREFIX, defaultNamespace);
+				}
+			}
+			return namespaces;
+		}
+		catch (ParserConfigurationException | SAXException | IOException ex) {
+			throw sneakyThrow(ex);
+		}
+	}
+
+	private static @Nullable String firstDefaultNamespace(Document xml) {
+		NodeList elements = xml.getElementsByTagName("*");
+		for (int i = 0; i < elements.getLength(); i++) {
+			String defaultNamespace = getDefaultXmlnsDeclarationOnNodeIfExists(elements.item(i));
+			if (StringUtils.isNotBlank(defaultNamespace)) {
+				return defaultNamespace;
+			}
+		}
+		return null;
 	}
 
 	public static List<BodyMatcher> mapToMatchers(Object xml) {

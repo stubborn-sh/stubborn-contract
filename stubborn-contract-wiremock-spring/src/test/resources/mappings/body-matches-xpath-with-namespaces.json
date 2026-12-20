@@ -1,0 +1,21 @@
+{
+  "request": {
+    "urlPath": "/body",
+    "method": "POST",
+    "bodyPatterns": [
+      {
+        "matchesXPath": {
+          "expression": "/*[local-name()='order' and namespace-uri()='urn:orders']/*[local-name()='id']/text()",
+          "equalTo": "1"
+        },
+        "xPathNamespaces": {
+          "defaultNs": "urn:orders"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "body": "Hello Body"
+  }
+}
