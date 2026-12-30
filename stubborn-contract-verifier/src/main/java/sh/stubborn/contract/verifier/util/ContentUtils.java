@@ -523,10 +523,10 @@ public class ContentUtils {
 		if (gstring.isEmptyValue()) {
 			return false;
 		}
-		Object[] values = gstring.getValues();
+		@Nullable Object[] values = gstring.getValues();
 		Object[] transformed = new Object[values.length];
 		for (int i = 0; i < values.length; i++) {
-			Object it = values[i];
+			Object it = Objects.requireNonNull(values[i]);
 			transformed[i] = (it instanceof String || it instanceof DynamicString) ? it.toString()
 					: StringEscapeUtils.escapeJson(it.toString());
 		}
@@ -543,10 +543,10 @@ public class ContentUtils {
 	}
 
 	public static boolean isXmlType(DynamicString gString) {
-		Object[] values = gString.getValues();
+		@Nullable Object[] values = gString.getValues();
 		Object[] transformed = new Object[values.length];
 		for (int i = 0; i < values.length; i++) {
-			Object it = values[i];
+			Object it = Objects.requireNonNull(values[i]);
 			transformed[i] = (it instanceof String || it instanceof DynamicString) ? it.toString()
 					: StringEscapeUtils.escapeXml11(it.toString());
 		}

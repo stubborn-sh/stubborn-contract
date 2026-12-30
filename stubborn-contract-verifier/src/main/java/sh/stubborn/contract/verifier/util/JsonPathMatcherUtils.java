@@ -285,7 +285,7 @@ public final class JsonPathMatcherUtils {
 
 	private static String createComparison(String propertyName, BodyMatcher bodyMatcher, @Nullable Object value,
 			@Nullable Object body) {
-		return switch (bodyMatcher.matchingType()) {
+		return switch (Objects.requireNonNull(bodyMatcher.matchingType())) {
 			case EQUALITY -> createEqualityComparison(propertyName, bodyMatcher, body);
 			case TYPE -> createTypeComparison(propertyName, bodyMatcher);
 			default -> createRegexComparison(propertyName, Objects.requireNonNull(value));

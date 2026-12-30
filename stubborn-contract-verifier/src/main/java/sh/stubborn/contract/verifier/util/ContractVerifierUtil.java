@@ -238,12 +238,12 @@ public final class ContractVerifierUtil {
 		}
 
 		@Override
-		public Object put(Object key, Object value) {
+		public @Nullable Object put(Object key, Object value) {
 			return this.delegate.put(key, value);
 		}
 
 		@Override
-		public Object remove(Object key) {
+		public @Nullable Object remove(Object key) {
 			return this.delegate.remove(key);
 		}
 
