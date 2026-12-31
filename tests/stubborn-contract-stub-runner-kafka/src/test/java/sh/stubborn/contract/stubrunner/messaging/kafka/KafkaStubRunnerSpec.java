@@ -109,7 +109,7 @@ class KafkaStubRunnerSpec {
 			Message<?> m = this.myMessageListener.output();
 			log.info("Received from message [" + m + "]");
 			then(m).isNotNull();
-			ref.set(m);
+			ref.set(Objects.requireNonNull(m));
 		});
 		Message<?> result = ref.get();
 		Objects.requireNonNull(result);

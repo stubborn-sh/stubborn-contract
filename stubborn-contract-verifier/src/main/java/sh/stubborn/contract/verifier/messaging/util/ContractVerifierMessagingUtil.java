@@ -83,12 +83,12 @@ public final class ContractVerifierMessagingUtil {
 		}
 
 		@Override
-		public Object put(String key, Object value) {
+		public @Nullable Object put(String key, Object value) {
 			return this.delegate.put(key, value);
 		}
 
 		@Override
-		public Object remove(Object key) {
+		public @Nullable Object remove(Object key) {
 			return this.delegate.remove(key);
 		}
 

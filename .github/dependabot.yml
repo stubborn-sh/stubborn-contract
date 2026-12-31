@@ -11,6 +11,17 @@ updates:
     schedule:
       interval: weekly
     target-branch: main
+    ignore:
+      # Error Prone needs JDK 21 from 2.43.0 on; CI builds with JDK 17.
+      - dependency-name: "com.google.errorprone:*"
+        versions: [">=2.43.0"]
+      # automaton 1.13 rejects regexes with unescaped reserved characters that 1.12
+      # accepted, so contracts that work today would stop generating.
+      - dependency-name: "dk.brics:automaton"
+        versions: [">=1.13"]
+      # Imports org.openrewrite:rewrite-bom 8.91.0, which is not on Maven Central.
+      - dependency-name: "org.openrewrite.recipe:rewrite-recipe-bom"
+        versions: ["3.38.0"]
     groups:
       spring-boot:
         patterns:

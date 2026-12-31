@@ -74,7 +74,7 @@ public final class RegexpBuilders {
 	static String buildGStringRegexpForStubSide(DynamicString gString) {
 		return new DynamicStringImpl(
 				Stream.of(gString.getValues())
-					.map(RegexpBuilders::buildGStringRegexpForStubSide)
+					.map((value) -> buildGStringRegexpForStubSide(Objects.requireNonNull(value)))
 					.map((s) -> (Object) s)
 					.toArray(),
 				Stream.of(gString.getStrings()).map(RegexpBuilders::escapeSpecialRegexChars).toArray(String[]::new))
@@ -110,7 +110,7 @@ public final class RegexpBuilders {
 	public static String buildGStringRegexpForTestSide(DynamicString gString) {
 		return new DynamicStringImpl(
 				Stream.of(gString.getValues())
-					.map(RegexpBuilders::buildGStringRegexpForTestSide)
+					.map((value) -> buildGStringRegexpForTestSide(Objects.requireNonNull(value)))
 					.map((s) -> (Object) s)
 					.toArray(),
 				Stream.of(gString.getStrings()).map(RegexpBuilders::escapeSpecialRegexChars).toArray(String[]::new))
