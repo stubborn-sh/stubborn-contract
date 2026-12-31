@@ -16,7 +16,7 @@
 	<name>stubborn-contract-dependencies</name>
 	<description>Stubborn Contract Dependencies</description>
 	<properties>
-		<wiremock.version>3.13.2</wiremock.version>
+		<wiremock.version>3.13.3</wiremock.version>
 		<rest-assured.version>6.3.0</rest-assured.version>
 	</properties>
 	<!--
